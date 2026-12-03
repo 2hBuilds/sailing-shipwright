@@ -1,0 +1,496 @@
+package com.sailingshipwright;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.GraphicsEnvironment;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Stroke;
+import java.awt.font.TextAttribute;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.runelite.client.ui.FontManager;
+
+/**
+ * The blueprint look of the design pictures: their colours and type (docs/design/html, CSS read 2026-12-03), and one
+ * painting pass of the panel. A pass draws (or, measuring, only lays out) and collects the regions the mouse can
+ * hover, click and right-click.
+ *
+ * <p>Type: the pictures set words in Bahnschrift and figures in Consolas. Both come with Windows; where a machine
+ * lacks one, RuneLite's own font stands in (its default face, or the plain monospaced face for figures).
+ */
+final class Ink
+{
+	// ---- colours, by their CSS names
+	static final Color PANEL = new Color(0x12, 0x38, 0x65);
+	static final Color GRID_MAJOR = new Color(150, 205, 255, 36);
+	static final Color GRID_MINOR = new Color(150, 205, 255, 14);
+	static final Color SHEET = new Color(0x16, 0x40, 0x6f);
+	static final Color SHEET_DOT = new Color(143, 200, 239, 72);
+	static final Color TITLE_BLOCK = new Color(9, 33, 62, 153);
+	static final Color LINE = new Color(0xcf, 0xe9, 0xff);
+	static final Color LINE_DIM = new Color(0x6f, 0xa6, 0xd6);
+	static final Color WATER = new Color(0x4f, 0x86, 0xb8);
+	static final Color TEXT = new Color(0xee, 0xf5, 0xfb);
+	static final Color WHITE = Color.WHITE;
+	static final Color LABEL = new Color(0x8f, 0xc8, 0xef);
+	static final Color MUTED = new Color(0xa9, 0xc7, 0xe6);
+	static final Color SOFT = new Color(0xcf, 0xe0, 0xee);
+	static final Color ROW_TEXT = new Color(0xdf, 0xe8, 0xf0);
+	static final Color CARD = new Color(0x0f, 0x32, 0x60);
+	static final Color AMBER = new Color(0xff, 0xc9, 0x4a);
+	static final Color AMBER_INK = new Color(0x1a, 0x13, 0x00);
+	static final Color EFFECT = new Color(0xff, 0xe1, 0xa0);
+	static final Color PLAIN = new Color(0xff, 0xe7, 0xa8);
+	static final Color SUMMARY = new Color(0xff, 0xd2, 0xa3);
+	static final Color GREEN = new Color(0x66, 0xdc, 0x8f);
+	static final Color ORANGE = new Color(0xff, 0x9f, 0x43);
+	static final Color RED = new Color(0xff, 0x8f, 0x80);
+	static final Color RED_DEEP = new Color(0xff, 0x7b, 0x6b);
+	static final Color LOCKED_EFFECT = new Color(0xff, 0xc9, 0xc0);
+	static final Color NAVY_INK = new Color(0x10, 0x32, 0x5a);
+	static final Color RULE = new Color(0x3d, 0x6d, 0x9f);
+	static final Color RULE_DARK = new Color(0x2f, 0x5f, 0x92);
+	static final Color ROW_RULE = new Color(0x26, 0x30, 0x3a);
+	static final Color HOVER = new Color(36, 92, 158, 158);
+	static final Color BAR_GROUND = new Color(0x0c, 0x2a, 0x4c);
+	static final Color CARET = new Color(0x8f, 0xb0, 0xd3);
+	static final Color SHORT_EDGE = new Color(0x6a, 0x3a, 0x35);
+	static final Color SHORT_GROUND = new Color(60, 30, 50, 90);
+	static final Color SHORT_TEXT = new Color(0xe9, 0xd6, 0xd2);
+	static final Color SHORT_TITLE = new Color(0xff, 0x9f, 0x8f);
+	/** The materials count chips: ground and figure per status (all, some, none). */
+	static final Color[] CHIP_GROUND = {new Color(0x1f, 0x4a, 0x31), new Color(0x55, 0x38, 0x1a), new Color(0x5a, 0x26, 0x21)};
+	static final Color[] CHIP_INK = {new Color(0x7e, 0xf0, 0xa6), new Color(0xff, 0xb3, 0x66), RED};
+
+	static final Stroke THIN = new BasicStroke(1f);
+	static final Stroke DASHED = new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[]{2f, 1.4f}, 0f);
+	static final Stroke RULE_DASHED = new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[]{3f, 2f}, 0f);
+
+	// ---- type
+	private static final Set<String> FAMILIES = new HashSet<>(Arrays.asList(
+		GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
+	private static final boolean HAS_UI = FAMILIES.contains("Bahnschrift");
+	private static final boolean HAS_MONO = FAMILIES.contains("Consolas");
+	private static final Map<String, Font> FONTS = new HashMap<>();
+
+	/** A words font: the pictures' Bahnschrift at {@code size} px, {@code tracking} px between letters. */
+	static Font ui(float size, boolean bold, float tracking)
+	{
+		return font("u", size, bold, tracking);
+	}
+
+	/** A figures font: the pictures' Consolas. */
+	static Font mono(float size, boolean bold)
+	{
+		return font("m", size, bold, 0f);
+	}
+
+	private static synchronized Font font(String kind, float size, boolean bold, float tracking)
+	{
+		final String key = kind + size + bold + tracking;
+		return FONTS.computeIfAbsent(key, k ->
+		{
+			final Font base;
+			if (kind.equals("u"))
+			{
+				base = HAS_UI ? new Font("Bahnschrift", bold ? Font.BOLD : Font.PLAIN, 10)
+					: bold ? FontManager.getDefaultBoldFont() : FontManager.getDefaultFont();
+			}
+			else
+			{
+				base = HAS_MONO ? new Font("Consolas", bold ? Font.BOLD : Font.PLAIN, 10)
+					: new Font(Font.MONOSPACED, bold ? Font.BOLD : Font.PLAIN, 10);
+			}
+			Font f = base.deriveFont(size);
+			if (tracking != 0f)
+			{
+				final Map<TextAttribute, Object> attributes = new HashMap<>();
+				attributes.put(TextAttribute.TRACKING, tracking / size);
+				f = f.deriveFont(attributes);
+			}
+			return f;
+		});
+	}
+
+	/**
+	 * Something under the mouse: a highlight, a click, and the names a right-click can open in the wiki. There are
+	 * no floating hover cards on rows: they covered what the player was reading (the user, 2026-12-03); a material
+	 * row opens in place on a click, and only the item's picture there shows the card.
+	 */
+	static final class Region
+	{
+		final Rectangle bounds;
+		final Runnable click;
+		/** The wiki pages a right-click offers, first is "Open in wiki"; empty for none. */
+		final List<String> wiki;
+		/** The hover card, only on an item's picture; null elsewhere. */
+		final HoverCard.Content card;
+
+		Region(Rectangle bounds, Runnable click, List<String> wiki, HoverCard.Content card)
+		{
+			this.bounds = bounds;
+			this.click = click;
+			this.wiki = wiki;
+			this.card = card;
+		}
+	}
+
+	/** The open material row ("part name:item id"), or null; and how a click toggles one. */
+	String expanded;
+	java.util.function.Consumer<String> toggle = k ->
+	{
+	};
+
+	final Graphics2D g;
+	final int width;
+	/** false: measure only, draw nothing. */
+	final boolean paint;
+	final List<Region> regions = new ArrayList<>();
+	/** The hovered region's bounds from the last pass, highlighted when drawn again. */
+	final Rectangle hover;
+	/** Heights of framed blocks, measured by the measuring pass, so the drawing pass can lay their ground first. */
+	final Map<String, Integer> heights;
+
+	Ink(Graphics2D g, int width, boolean paint, Rectangle hover)
+	{
+		this(g, width, paint, hover, new HashMap<>());
+	}
+
+	Ink(Graphics2D g, int width, boolean paint, Rectangle hover, Map<String, Integer> heights)
+	{
+		this.g = g;
+		this.width = width;
+		this.paint = paint;
+		this.hover = hover;
+		this.heights = heights;
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+	}
+
+	FontMetrics metrics(Font f)
+	{
+		return g.getFontMetrics(f);
+	}
+
+	int textWidth(Font f, String s)
+	{
+		return (int) Math.ceil(width(g, f, s));
+	}
+
+	/** Draws {@code s} with its baseline at y; returns the x after it. */
+	int text(String s, Font f, Color c, int x, int y)
+	{
+		if (paint && !s.isEmpty())
+		{
+			g.setColor(c);
+			draw(g, f, s, x, y);
+		}
+		return x + textWidth(f, s);
+	}
+
+	/** The font a symbol falls back to when the face lacks it (✓ ✗ ▸ ▾ ●): RuneLite's default face, same size. */
+	private static Font fallback(Font f)
+	{
+		return FontManager.getDefaultFont().deriveFont(f.getStyle(), f.getSize2D());
+	}
+
+	/** The width of {@code s}, symbols the face lacks measured in the fallback face. */
+	static float width(Graphics2D g, Font f, String s)
+	{
+		if (f.canDisplayUpTo(s) == -1)
+		{
+			return (float) f.getStringBounds(s, g.getFontRenderContext()).getWidth();
+		}
+		float w = 0;
+		for (String part : split(f, s))
+		{
+			final Font use = f.canDisplayUpTo(part) == -1 ? f : fallback(f);
+			w += (float) use.getStringBounds(part, g.getFontRenderContext()).getWidth();
+		}
+		return w;
+	}
+
+	/** Draws {@code s} at (x, y) in {@code f}, symbols the face lacks in the fallback face. */
+	static void draw(Graphics2D g, Font f, String s, float x, float y)
+	{
+		if (f.canDisplayUpTo(s) == -1)
+		{
+			g.setFont(f);
+			g.drawString(s, x, y);
+			return;
+		}
+		float cx = x;
+		for (String part : split(f, s))
+		{
+			final Font use = f.canDisplayUpTo(part) == -1 ? f : fallback(f);
+			g.setFont(use);
+			g.drawString(part, cx, y);
+			cx += (float) use.getStringBounds(part, g.getFontRenderContext()).getWidth();
+		}
+	}
+
+	/** {@code s} cut into runs the face can and cannot show. */
+	private static List<String> split(Font f, String s)
+	{
+		final List<String> parts = new ArrayList<>();
+		final StringBuilder run = new StringBuilder();
+		Boolean shows = null;
+		for (int i = 0; i < s.length(); i++)
+		{
+			final char ch = s.charAt(i);
+			final boolean can = f.canDisplay(ch);
+			if (shows != null && can != shows)
+			{
+				parts.add(run.toString());
+				run.setLength(0);
+			}
+			run.append(ch);
+			shows = can;
+		}
+		if (run.length() > 0)
+		{
+			parts.add(run.toString());
+		}
+		return parts;
+	}
+
+	/** Right-aligned text ending at {@code right}; returns its left x. */
+	int textRight(String s, Font f, Color c, int right, int y)
+	{
+		final int x = right - textWidth(f, s);
+		text(s, f, c, x, y);
+		return x;
+	}
+
+	/** Centred text. */
+	void textCentre(String s, Font f, Color c, int centre, int y)
+	{
+		text(s, f, c, centre - textWidth(f, s) / 2, y);
+	}
+
+	/** The largest size of {@code f}, down to 6.5, at which {@code s} fits {@code max} px. */
+	Font shrink(String s, Font f, int max)
+	{
+		Font out = f;
+		while (out.getSize2D() > 6.5f && textWidth(out, s) > max)
+		{
+			out = out.deriveFont(out.getSize2D() - 0.5f);
+		}
+		return out;
+	}
+
+	/** Text shrunk (then cut) to fit {@code max} px; returns the x after it. */
+	int fitText(String s, Font f, Color c, int x, int y, int max)
+	{
+		final Font sized = shrink(s, f, max);
+		return text(fit(s, sized, max), sized, c, x, y);
+	}
+
+	/** {@code s} cut with an ellipsis to fit {@code max} px. */
+	String fit(String s, Font f, int max)
+	{
+		if (textWidth(f, s) <= max)
+		{
+			return s;
+		}
+		String t = s;
+		while (t.length() > 1 && textWidth(f, t + "…") > max)
+		{
+			t = t.substring(0, t.length() - 1);
+		}
+		return t + "…";
+	}
+
+	/** Word-wraps {@code s} into lines no wider than {@code max}; the first line may be {@code firstMax} wide. */
+	List<String> wrap(String s, Font f, int firstMax, int max)
+	{
+		final List<String> lines = new ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		for (String word : s.split(" "))
+		{
+			final String next = line.length() == 0 ? word : line + " " + word;
+			final int limit = lines.isEmpty() ? firstMax : max;
+			if (line.length() > 0 && textWidth(f, next) > limit)
+			{
+				lines.add(line.toString());
+				line = new StringBuilder(word);
+			}
+			else
+			{
+				line = new StringBuilder(next);
+			}
+		}
+		if (line.length() > 0)
+		{
+			lines.add(line.toString());
+		}
+		return lines;
+	}
+
+	List<String> wrap(String s, Font f, int max)
+	{
+		return wrap(s, f, max, max);
+	}
+
+	/** The baseline inside a line box of height {@code lh} whose top is {@code top}. */
+	int baseline(Font f, int top, float lh)
+	{
+		final FontMetrics m = metrics(f);
+		return Math.round(top + (lh + m.getAscent() - m.getDescent()) / 2f);
+	}
+
+	/**
+	 * Draws wrapped text with line height {@code lh}, its first line's top at {@code top}; returns the y under the
+	 * last line.
+	 */
+	int paragraph(String s, Font f, Color c, int x, int top, int max, float lh)
+	{
+		float y = top;
+		for (String line : wrap(s, f, max))
+		{
+			text(line, f, c, x, baseline(f, Math.round(y), lh));
+			y += lh;
+		}
+		return Math.round(y);
+	}
+
+	void fill(Color c, int x, int y, int w, int h)
+	{
+		if (paint)
+		{
+			g.setColor(c);
+			g.fillRect(x, y, w, h);
+		}
+	}
+
+	void box(Color c, Stroke s, int x, int y, int w, int h)
+	{
+		if (paint)
+		{
+			g.setColor(c);
+			g.setStroke(s);
+			g.drawRect(x, y, w, h);
+			g.setStroke(THIN);
+		}
+	}
+
+	void line(Color c, Stroke s, int x1, int y1, int x2, int y2)
+	{
+		if (paint)
+		{
+			g.setColor(c);
+			g.setStroke(s);
+			g.drawLine(x1, y1, x2, y2);
+			g.setStroke(THIN);
+		}
+	}
+
+	/** A filled chip of height {@code h} centred on the line of {@code baseline}; drawn at {@code x}; returns its width. */
+	int chip(String s, Font f, Color ground, Color ink, int x, int baseline, int padX, int h)
+	{
+		final int w = textWidth(f, s) + 2 * padX;
+		final FontMetrics m = metrics(f);
+		final int mid = baseline - (m.getAscent() - m.getDescent()) / 2;
+		fill(ground, x, mid - h / 2, w, h);
+		text(s, f, ink, x + padX, baseline);
+		return w;
+	}
+
+	/** The same chip, right-aligned at {@code right}. */
+	int chipRight(String s, Font f, Color ground, Color ink, int right, int baseline, int padX, int h)
+	{
+		final int w = textWidth(f, s) + 2 * padX;
+		return chip(s, f, ground, ink, right - w, baseline, padX, h);
+	}
+
+	/** The materials count chip ("3/4"), coloured by status. */
+	int countChipRight(String s, Materials.Status st, int right, int baseline)
+	{
+		final int i = statusIndex(st);
+		return chipRight(s, mono(7.5f, true), CHIP_GROUND[i], CHIP_INK[i], right, baseline, 2, 10);
+	}
+
+	/** The materials status glyph: tick, half circle or cross, in the status colour. */
+	void status(Materials.Status s, int x, int baseline)
+	{
+		final Font f = ui(8f, false, 0f);
+		switch (s)
+		{
+			case ALL:
+				text("✓", f, GREEN, x, baseline);
+				break;
+			case SOME:
+				if (paint)
+				{
+					g.setColor(ORANGE);
+					g.drawOval(x, baseline - 7, 6, 6);
+					g.fillArc(x, baseline - 7, 6, 6, 90, 180);
+				}
+				break;
+			default:
+				text("✗", f, RED_DEEP, x, baseline);
+		}
+	}
+
+	static Color statusColour(Materials.Status s)
+	{
+		return s == Materials.Status.ALL ? GREEN : s == Materials.Status.SOME ? ORANGE : RED_DEEP;
+	}
+
+	static int statusIndex(Materials.Status s)
+	{
+		return s == Materials.Status.ALL ? 0 : s == Materials.Status.SOME ? 1 : 2;
+	}
+
+	/** Lays the ground of a framed block, using its height from the measuring pass. */
+	void ground(String key, Color c, int x, int y, int w)
+	{
+		final Integer h = heights.get(key);
+		if (h != null)
+		{
+			fill(c, x, y, w, h);
+		}
+	}
+
+	/** Records a framed block's height (measuring pass). */
+	void measured(String key, int h)
+	{
+		if (!paint)
+		{
+			heights.put(key, h);
+		}
+	}
+
+	/** Paints the row highlight of the pictures (a blue wash and a 2 px left edge) when {@code r} is hovered. */
+	void rowHighlight(Rectangle r)
+	{
+		if (paint && hover != null && hover.equals(r))
+		{
+			fill(HOVER, r.x, r.y, r.width, r.height);
+			fill(LABEL, r.x, r.y, 2, r.height);
+		}
+	}
+
+	/** Adds a region. */
+	void region(Rectangle r, Runnable click, List<String> wiki)
+	{
+		regions.add(new Region(r, click, wiki, null));
+	}
+
+	/** Adds a region that shows {@code card} while the mouse is on it. */
+	void region(Rectangle r, List<String> wiki, HoverCard.Content card)
+	{
+		regions.add(new Region(r, null, wiki, card));
+	}
+}

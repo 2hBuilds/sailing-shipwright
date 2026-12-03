@@ -1,0 +1,280 @@
+package com.sailingshipwright;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Polygon;
+import java.awt.Rectangle;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The selected card (CSS .card, .ch1, .fx, .nx): what the selected part or free hotspot is, what the upgrade does
+ * (before -> after, the effect in big amber), its levels, the tier after it and its materials.
+ */
+final class PartCard
+{
+	private static final int PAD_X = 5;
+	private static final float FX = 15f;
+
+	private PartCard()
+	{
+	}
+
+	/** The card for an upgrade; returns the y under it. */
+	static int paint(Ink ink, PanelModel model, Upgrade u, int x0, int top, int w)
+	{
+		final int x = x0 + PAD_X;
+		final int iw = w - 2 * PAD_X;
+		ink.ground("card", Ink.CARD, x0, top, w);
+		int y = top + 3;
+
+		// Header: tag, name, current ▸ target, levels.
+		final Font name = Ink.ui(11.5f, true, 0.9f);
+		final int b = ink.baseline(name, y, 15);
+		final Font tagFont = Ink.mono(u.tag.length() > 1 ? 8.5f : 10f, true);
+		final int tagW = Math.max(14, ink.textWidth(tagFont, u.tag) + 4);
+		ink.fill(Ink.AMBER, x, y, tagW, 14);
+		ink.textCentre(u.tag, tagFont, Ink.AMBER_INK, x + tagW / 2, y + 11);
+		final Part shown = u.current != null ? u.current : u.target;
+		String right = "";
+		Color rightColour = Ink.GREEN;
+		if (u.state == Upgrade.State.READY)
+		{
+			right = u.target.sailing + "/" + u.target.construction + " ✓";
+		}
+		else if (u.state == Upgrade.State.LOCKED)
+		{
+			right = u.target.sailing + "/" + u.target.construction;
+			rightColour = Ink.RED;
+		}
+		final int rx = right.isEmpty() ? x + iw : ink.textRight(right, Ink.mono(8f, false), rightColour, x + iw, b);
+		int hx = ink.fitText(u.title, name, Ink.WHITE, x + tagW + 4, b, rx - x - tagW - 8) + 5;
+		ink.region(new Rectangle(x, y, hx - x, 15), null,
+			wiki(model, shown.name));
+		final Font tierFont = Ink.ui(8.5f, false, 0f);
+		final String now = u.current == null ? "none" : u.current.tier();
+		final String target = u.target != null ? u.target.tier().toUpperCase(Locale.ROOT) : "";
+		final int tierW = ink.textWidth(tierFont, now + (target.isEmpty() ? "" : " ▸ ")) + ink.textWidth(Ink.ui(8.5f, true, 0.4f), target);
+		if (hx + tierW > rx - 4)
+		{
+			y += 15;
+			hx = x + tagW + 4;
+		}
+		final int tb = ink.baseline(tierFont, y, 15);
+		int tx = ink.text(now, tierFont, Ink.MUTED, hx, tb);
+		if (!target.isEmpty())
+		{
+			tx = ink.text(" ▸ ", tierFont, Ink.MUTED, tx, tb);
+			final int ts = tx;
+			tx = ink.text(target, Ink.ui(8.5f, true, 0.4f), u.state == Upgrade.State.LOCKED ? Ink.RED : Ink.AMBER, tx, tb);
+			ink.region(new Rectangle(ts, y, tx - ts, 15), null, wiki(model, u.target.name));
+		}
+		y += 16;
+		// The game's own description of the part, where a hover card used to show it.
+		final Part described = u.target != null ? u.target : u.current;
+		if (described != null && !described.description.isEmpty())
+		{
+			y = ink.paragraph(described.description, Ink.ui(7.5f, false, 0.2f), Ink.MUTED, x, y, iw, 10);
+		}
+		if (!u.hotspots.isEmpty())
+		{
+			y = ink.paragraph("on hotspot " + spots(u.hotspots) + (u.isCargo() ? ", inside the hull" : ""),
+				Ink.ui(7.5f, false, 0.3f), Ink.MUTED, x, y, iw, 10);
+		}
+		if (u.state == Upgrade.State.LOCKED)
+		{
+			y = ink.paragraph(u.target.name + " · " + u.lockText(model.levels), Ink.ui(8.5f, true, 0.3f), Ink.RED, x, y, iw, 12);
+		}
+
+		if (u.state == Upgrade.State.READY || u.state == Upgrade.State.LOCKED)
+		{
+			y = changes(ink, u.changes, u.target, x, y, iw);
+			if (u.state == Upgrade.State.READY && u.next != null)
+			{
+				y = ink.paragraph("NEXT " + u.next.tier() + " @ Sailing " + u.next.sailing + ": "
+					+ Wording.summary(StatDelta.between(u.target, u.next), u.next), Ink.ui(7.5f, false, 0.3f), Ink.MUTED, x, y + 1, iw, 11);
+			}
+			y = MaterialsTable.paint(ink, model, u.target.materials, u.count(), Schematics.needed(u.target),
+				u.target.name, x, y, iw);
+		}
+		else if (u.state == Upgrade.State.MAX)
+		{
+			y = ink.paragraph("the best you can build at Sailing " + model.levels.sailing, Ink.ui(9f, false, 0f), Ink.PLAIN, x, y, iw, 11.5f);
+			y = ink.paragraph("next " + u.next.tier() + " @ Sailing " + u.next.sailing + ": "
+				+ Wording.summary(StatDelta.between(u.current, u.next), u.next), Ink.ui(7.5f, false, 0.3f), Ink.MUTED, x, y + 1, iw, 11);
+		}
+		else
+		{
+			y = ink.paragraph("the top tier - nothing above it", Ink.ui(9f, false, 0f), Ink.PLAIN, x, y, iw, 11.5f);
+		}
+		y += 4;
+		frame(ink, x0, top, w, y - top, "card");
+		return y;
+	}
+
+	/** The card for a free hotspot: every option with its effect and materials, the best pick tagged. */
+	static int paintSpot(Ink ink, PanelModel model, PanelModel.BoatView view, int index, int x0, int top, int w)
+	{
+		final Boat.Hotspot h = view.boat.hotspots.get(index);
+		final List<HotspotAdvisor.Option> options = view.freeOptions.getOrDefault(index, Collections.emptyList());
+		final HotspotAdvisor.Option best = HotspotAdvisor.bestPick(options, model.materials);
+		final int x = x0 + PAD_X;
+		final int iw = w - 2 * PAD_X;
+		ink.ground("card", Ink.CARD, x0, top, w);
+		int y = top + 4;
+		final Font name = Ink.ui(11.5f, true, 0.9f);
+		final int b = ink.baseline(name, y, 15);
+		if (ink.paint)
+		{
+			ink.g.setColor(Ink.AMBER);
+			ink.g.fillOval(x, y, 15, 15);
+		}
+		ink.textCentre(String.valueOf(h.number()), Ink.mono(h.number() > 9 ? 7.5f : 9f, true), Ink.AMBER_INK, x + 7, y + 11);
+		final int nx = ink.fitText(HotspotAdvisor.kind(h.options), name, Ink.WHITE, x + 20, b, iw - 20);
+		y += 16;
+		final String fits = "free · " + options.size() + (options.size() == 1 ? " thing fits" : " things fit");
+		if (nx + ink.textWidth(Ink.ui(8.5f, false, 0f), fits) + 6 <= x + iw)
+		{
+			ink.text(fits, Ink.ui(8.5f, false, 0f), Ink.AMBER, nx + 6, b);
+		}
+		else
+		{
+			y = ink.paragraph(fits, Ink.ui(8.5f, false, 0f), Ink.AMBER, x, y, iw, 11);
+		}
+		if (options.isEmpty())
+		{
+			y = ink.paragraph("nothing you can build fits here yet", Ink.ui(9f, false, 0f), Ink.MUTED, x, y + 2, iw, 11.5f);
+		}
+		for (HotspotAdvisor.Option o : options)
+		{
+			y += 5;
+			final int oTop = y;
+			final int ox = x + 5;
+			final int ow = iw - 10;
+			ink.ground("opt" + o.part.row, new Color(9, 33, 62, 120), x, oTop, iw);
+			if (o == best)
+			{
+				final Font tag = Ink.ui(7f, true, 0.6f);
+				final int tw = ink.textWidth(tag, "★ BEST PICK · ready to build now") + 8;
+				ink.fill(Ink.AMBER, x, y, tw, 10);
+				ink.text("★ BEST PICK · ready to build now", tag, Ink.AMBER_INK, x + 4, y + 8);
+				y += 10;
+			}
+			y += 2;
+			final Font on = Ink.ui(9.5f, true, 0.6f);
+			final int ob = ink.baseline(on, y, 14);
+			final String req = o.part.sailing + "/" + o.part.construction + (o.buildable ? " ✓" : "");
+			final int rx = ink.textRight(req, Ink.mono(8f, false), o.buildable ? Ink.GREEN : Ink.RED, ox + ow, ob);
+			final String title = (o.ordinal.isEmpty() ? o.part.name : o.ordinal + " " + o.part.name).toUpperCase(Locale.ROOT);
+			final int ex = ink.fitText(title, on, o.buildable ? Ink.WHITE : Ink.RED, ox, ob, rx - ox - 6);
+			ink.region(new Rectangle(ox, y, ex - ox, 14), null, wiki(model, o.part.name));
+			y += 14;
+			final String sub = !o.lock.isEmpty() ? o.lock
+				: o.schematic ? "needs a schematic"
+				: Families.CANNON.equals(o.part.family()) ? "the best you can build · a boat holds at most 2"
+				: "the best you can build";
+			y = ink.paragraph(sub, Ink.ui(7.5f, false, 0.3f), o.lock.isEmpty() ? Ink.MUTED : Ink.RED, ox, y, ow, 10);
+			if (!o.part.description.isEmpty())
+			{
+				y = ink.paragraph(o.part.description, Ink.ui(7.5f, false, 0.2f), Ink.MUTED, ox, y, ow, 10);
+			}
+			y = changes(ink, o.changes, o.part, ox, y, ow);
+			y = MaterialsTable.paint(ink, model, o.part.materials, 1, o.schematic, o.part.name, ox, y, ow);
+			y += 4;
+			ink.measured("opt" + o.part.row, y - oTop);
+			ink.box(o == best ? Ink.AMBER : Ink.LABEL, Ink.THIN, x, oTop, iw - 1, y - oTop);
+		}
+		y += 5;
+		frame(ink, x0, top, w, y - top, "card");
+		return y;
+	}
+
+	/** Number rows (label, before → after, chip) in the .fx grid, then plain-words lines; returns the y under them. */
+	private static int changes(Ink ink, List<StatDelta.Change> changes, Part target, int x, int top, int w)
+	{
+		int y = top;
+		final Font label = Ink.ui(8.5f, false, 0.35f);
+		final Font before = Ink.mono(12f, false);
+		final Font arrow = Ink.mono(11f, true);
+		final Font after = Ink.mono(13f, true);
+		final Font chip = Ink.mono(9f, true);
+		final int labelW = Math.min(62, w / 3);
+		final int beforeRight = x + labelW + 30;
+		boolean words = false;
+		for (StatDelta.Change c : changes)
+		{
+			if (!c.isNumber())
+			{
+				continue;
+			}
+			final int b = ink.baseline(after, y, FX);
+			final Color colour = c.worse ? Ink.RED : Ink.AMBER;
+			ink.fitText(c.label, label, Ink.LABEL, x, b, labelW);
+			ink.textRight(c.before, ink.shrink(c.before, before, 30), Ink.SOFT, beforeRight, b);
+			ink.textCentre("→", arrow, colour, beforeRight + 7, b);
+			final int chipW = c.chip.isEmpty() ? 0 : ink.textWidth(chip, c.chip) + 6;
+			ink.text(c.after, ink.shrink(c.after, after, x + w - chipW - beforeRight - 16), colour, beforeRight + 14, b);
+			if (!c.chip.isEmpty())
+			{
+				ink.chipRight(c.chip, chip, colour, Ink.AMBER_INK, x + w, b, 3, 12);
+			}
+			y += Math.round(FX);
+		}
+		final Font plain = Ink.ui(9f, false, 0f);
+		for (StatDelta.Change c : changes)
+		{
+			if (!c.isNumber())
+			{
+				y = ink.paragraph("= " + c.words, plain, Ink.PLAIN, x, y, w, 11.5f);
+				words = true;
+			}
+		}
+		if (y == top || (!words && changes.stream().noneMatch(StatDelta.Change::isNumber)))
+		{
+			final String s = Wording.sentence(target);
+			y = ink.paragraph("= " + (s.isEmpty() ? Wording.NO_CHANGE : s), plain, Ink.PLAIN, x, y, w, 11.5f);
+		}
+		return y;
+	}
+
+	/** The amber frame, the pointer up to the drawing and the SELECTED tag. */
+	private static void frame(Ink ink, int x, int y, int w, int h, String key)
+	{
+		ink.measured(key, h);
+		if (ink.paint)
+		{
+			ink.g.setColor(Ink.AMBER);
+			ink.g.setStroke(new BasicStroke(1.5f));
+			ink.g.drawRect(x, y, w - 1, h);
+			ink.g.setStroke(Ink.THIN);
+			ink.g.fillPolygon(new Polygon(new int[]{x + 14, x + 20, x + 26}, new int[]{y, y - 6, y}, 3));
+			ink.g.setColor(Ink.CARD);
+			ink.g.fillPolygon(new Polygon(new int[]{x + 16, x + 20, x + 24}, new int[]{y + 1, y - 3, y + 1}, 3));
+		}
+		final Font f = Ink.ui(6.5f, false, 0.8f);
+		final int sw = ink.textWidth(f, "SELECTED") + 4;
+		ink.fill(Ink.AMBER, x + w - sw, y - 10, sw, 9);
+		ink.text("SELECTED", f, Ink.AMBER_INK, x + w - sw + 2, y - 3);
+	}
+
+	static String spots(List<Integer> indexes)
+	{
+		final StringBuilder sb = new StringBuilder();
+		for (int i : indexes)
+		{
+			if (sb.length() > 0)
+			{
+				sb.append('·');
+			}
+			sb.append(i + 1);
+		}
+		return sb.toString();
+	}
+
+	static List<String> wiki(PanelModel model, String name)
+	{
+		return model.wikiOnRightClick ? Collections.singletonList(name) : Collections.emptyList();
+	}
+}

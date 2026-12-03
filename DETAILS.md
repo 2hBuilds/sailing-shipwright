@@ -1,0 +1,81 @@
+# 2h Sailing Shipwright
+
+> The full description of 2h Sailing Shipwright - every part of the panel and every setting. The short version, with
+> pictures, is the plugin's page on the Plugin Hub (the repository's README).
+
+A sidebar panel for Sailing: every boat you own, what each part and facility is, what upgrading it would do, and
+what it needs. Everything is read from the game itself - your boats from the game's own values for each boat slot,
+the parts, their levels, materials and effects from the game's tables - so the numbers are the game's, and a
+rebalance shows up without an update.
+
+## The boats
+
+One tab per boat you own, in the game's slot order: the slot number, the boat type, its name, where it is (aboard
+now, the dock's name, at the shipyard, Lost, Capsized or Bottled) and **Δn**, the number of upgrades you can build
+now. The panel opens on the boat you are on, else the last one you boarded. The header shows your real Sailing and
+Construction levels and the boats you own against the limit for your Sailing level (1, 2, 3, 4 and 5 boats at
+Sailing 1, 15, 50, 78 and 91). Boats lent to you by a quest are hidden unless you turn that setting off.
+
+## Particulars
+
+The selected boat's stats now: hitpoints, base speed and speed cap, acceleration, wind boost (ticks), armour (how
+much every hit is reduced), cargo slots, rapids and storm resistance, and the four waters (fetid, crystal-flecked,
+tangled kelp, icy seas) with a tick or a cross. When a part is selected, every stat it would change reads
+**now → after** in amber. For the boat you are on, the game's own side-panel figures are used.
+
+## The drawing
+
+A side view over a top-down plan of the boat type. Callouts: **A** hull, **B** mast and sails, **C** keel (a raft has
+none), **D** helm, **E** cargo hold. A callout is amber when an upgrade is ready, red with the level when the next
+tier is locked, and marked MAX when you have the best you can build at your level. The plan shows the boat's
+facility hotspots, numbered as the game numbers them and placed from the game's own layout of the boat: solid =
+built, dashed = free, amber ring = an upgrade is ready. Click a callout, a part or a hotspot to open it in the card.
+
+## The card
+
+For a part or built facility: its current tier and the best tier you can build now, your levels against its
+Sailing and Construction requirements, the game's description of it, and one row per stat it changes - before,
+after in large amber, and the change (+25%, x2, +60, +3t). Effects without a number in the game's tables are said
+in words ("higher salvage success chance (rate not published)", "Summon Boat spell"). A keel lists the sea
+creatures it newly blocks completely. A bigger hull's higher recovery fee is shown as a cost. Then the tier after
+it and its level, and the materials.
+
+A part already at the best tier for your levels shows MAX and the next tier. One whose next tier is up to five
+levels away shows locked, with "Sailing 72, 2 to go" (or Construction).
+
+For a free hotspot: everything that fits there, the best tier you can build of each kind, its effect and its
+materials. **Best pick** marks the option you can build now with the most of its materials in hand. A boat holds at
+most two cannons. Options that need a schematic say so.
+
+## Materials
+
+Each material of the upgrade: what you need, what you have, and the shortfall, in green (have it all), orange (some)
+or red (none). Click a material to open it in place: its picture, your bank and inventory counts apart, and how many
+you are short. Hover the picture for the item's card. "Have" is your bank (the last time you opened it on this
+account - kept between sessions) plus your inventory (a setting). Noted items count as the item. Until you have
+opened your bank once, materials count your inventory only and the card says so.
+
+**Short for all** adds up every ready upgrade's materials on the boat and lists what you are still short, so a
+material two upgrades share is counted for both.
+
+## Right-click: Open in wiki
+
+Right-click any name - a boat type, part, facility, callout, hotspot option or material - for "Open in wiki". On a
+material inside a part's card a second line opens the part's page. It opens the OSRS Wiki in your browser; nothing
+else is sent anywhere.
+
+## Settings
+
+In RuneLite's settings for the plugin, and in the panel's own settings menu (the settings icon at the top):
+
+- **Show locked upgrades** (on): upgrades within five levels are shown, with the level you need.
+- **Materials in every row** (off): the have/need count on every upgrade row, not only in the card.
+- **Count inventory** (on): materials you carry count as owned, as well as your bank.
+- **Hide quest boats** (on): boats lent to you by a quest are not shown.
+- **Right-click: Open in wiki** (on).
+- **Text size** (125%): makes all of the panel's text bigger or smaller together, from 75% to 150%.
+
+## Privacy
+
+Nothing is uploaded. The plugin reads the game and your bank on your computer, keeps one copy of your bank's item
+counts in your RuneLite profile for the next session, and opens the wiki only when you choose it.

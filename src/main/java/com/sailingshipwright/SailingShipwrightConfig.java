@@ -1,0 +1,93 @@
+package com.sailingshipwright;
+
+import net.runelite.client.config.Config;
+import net.runelite.client.config.ConfigGroup;
+import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
+
+/**
+ * The plugin's settings. Flat on purpose: every item is declared here and this interface extends {@link Config}
+ * alone, because RuneLite stores defaults only for the methods declared on the interface it is given. The group and
+ * the keys are frozen at first release; renaming one silently discards every player's setting.
+ */
+@ConfigGroup(SailingShipwrightConfig.GROUP)
+public interface SailingShipwrightConfig extends Config
+{
+	String GROUP = "sailing-shipwright";
+
+	String SHOW_LOCKED = "showLocked";
+	String MATERIALS_IN_ROWS = "materialsInRows";
+	String COUNT_INVENTORY = "countInventory";
+	String HIDE_QUEST_BOATS = "hideQuestBoats";
+	String WIKI_ON_RIGHT_CLICK = "wikiOnRightClick";
+	String TEXT_SIZE = "textSize";
+
+	@ConfigItem(
+		keyName = SHOW_LOCKED,
+		name = "Show locked upgrades",
+		description = "Upgrades you do not have the level for are shown, with the level you need.",
+		position = 1
+	)
+	default boolean showLocked()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = MATERIALS_IN_ROWS,
+		name = "Materials in every row",
+		description = "Show the have/need count on every upgrade row, not only in the selected card.",
+		position = 2
+	)
+	default boolean materialsInRows()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = COUNT_INVENTORY,
+		name = "Count inventory",
+		description = "Materials you carry count as owned, as well as your bank.",
+		position = 3
+	)
+	default boolean countInventory()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = HIDE_QUEST_BOATS,
+		name = "Hide quest boats",
+		description = "Boats lent to you by a quest are not shown.",
+		position = 4
+	)
+	default boolean hideQuestBoats()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = WIKI_ON_RIGHT_CLICK,
+		name = "Right-click: Open in wiki",
+		description = "Right-click a name to open its page on the OSRS Wiki.",
+		position = 5
+	)
+	default boolean wikiOnRightClick()
+	{
+		return true;
+	}
+
+	@Range(min = 75, max = 150)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = TEXT_SIZE,
+		name = "Text size",
+		description = "Makes all of the panel's text bigger or smaller together; the layout follows.",
+		position = 6
+	)
+	default int textSize()
+	{
+		return 125;
+	}
+}
