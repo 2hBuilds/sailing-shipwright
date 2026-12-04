@@ -69,6 +69,34 @@
 </tr>
 </table>
 
+<br>
+
+<table width="100%">
+<tr><td colspan="3"><img width="930" height="1" src="images/divider.png" alt=""></td></tr>
+<tr>
+<td valign="top">
+
+## Inventory check
+
+- **Click the box icon** at the top of a card to check your inventory against that part's materials.
+- **In the panel:** what you carry, where the rest is (your bank, a note, nowhere) and the inventory slots the build takes.
+- **At the bank:** your bank shows only that part's materials, each with the number to take out. This uses RuneLite's Bank Tags plugin; a setting turns it off.
+- **On your items:** green for carried, orange for still short, an N on a noted item to un-note.
+- **The Missing box** lists what you still need. Hold Alt to drag it; it stays where you put it.
+- **It turns off** when the part is built, when you pick another part, or when you click the icon again.
+
+</td>
+<td width="28"></td>
+<td align="right" valign="top" width="235">
+
+<br>
+
+<img width="235" src="images/hub-3-inventory-check.png" alt="The inventory check: a card's materials against what you carry, and the Missing box beside the inventory">
+
+</td>
+</tr>
+</table>
+
 ---
 
 <p align="center"><strong>Found a bug or have an idea?</strong> Join the <a href="https://discord.gg/nsam4CfWzf">2hBuilds Discord</a>.</p>

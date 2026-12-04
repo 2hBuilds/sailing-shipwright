@@ -95,16 +95,16 @@ final class HotspotList
 		final int chipW = ink.textWidth(Ink.mono(7.5f, true), count) + 8;
 		final String name = o.ordinal.isEmpty() ? o.part.name : o.ordinal + " " + o.part.name.toLowerCase(Locale.ROOT);
 		final List<Object[]> runs = new ArrayList<>();
-		runs.add(new Object[]{name, bold, o.buildable ? Ink.WHITE : Ink.RED});
+		runs.add(new Object[]{name, bold, o.buildable ? Ink.WHITE : Ink.LABEL});
 		if (!o.lock.isEmpty())
 		{
-			runs.add(new Object[]{" " + o.lock.replace(", ", " · "), Ink.ui(7f, false, 0.2f), Ink.RED});
+			runs.add(new Object[]{" " + o.lock.replace(", ", " · "), Ink.ui(7f, false, 0.2f), Ink.LABEL});
 		}
-		runs.add(new Object[]{" = ", Ink.mono(8.5f, true), o.buildable ? Ink.AMBER : Ink.RED});
-		runs.add(new Object[]{o.summary(), body, o.buildable ? Ink.EFFECT : Ink.LOCKED_EFFECT});
+		runs.add(new Object[]{" = ", Ink.mono(8.5f, true), o.buildable ? Ink.AMBER : Ink.LABEL});
+		runs.add(new Object[]{o.summary(), body, o.buildable ? Ink.EFFECT : Ink.MUTED});
 		if (o.schematic)
 		{
-			runs.add(new Object[]{" +schem.", Ink.ui(7f, false, 0.2f), o.buildable ? Ink.MUTED : Ink.RED});
+			runs.add(new Object[]{" +schem.", Ink.ui(7f, false, 0.2f), Ink.MUTED});
 		}
 		// Measure first, so the hover wash is under the words.
 		final int textX = x + 11;
@@ -116,9 +116,14 @@ final class HotspotList
 		{
 			ink.text("✓", Ink.ui(8.5f, false, 0f), Ink.GREEN, x + 1, b);
 		}
-		else
+		else if (ink.paint)
 		{
-			ink.text("✗", Ink.ui(8.5f, false, 0f), Ink.RED, x + 1, b);
+			// Not yet: a small blue lock, as on the drawing's callouts.
+			ink.g.setColor(Ink.LABEL);
+			ink.g.fillRect(x + 1, b - 5, 6, 5);
+			ink.g.drawArc(x + 2, b - 9, 4, 6, 0, 180);
+			ink.g.drawLine(x + 2, b - 6, x + 2, b - 5);
+			ink.g.drawLine(x + 6, b - 6, x + 6, b - 5);
 		}
 		final int y = PartRow.runs(ink, runs, textX, top + 1, w - 11 - chipW, 11.5f);
 		ink.countChipRight(count, owned == lines.size() ? Materials.Status.ALL : owned > 0 ? Materials.Status.SOME

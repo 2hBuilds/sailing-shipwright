@@ -22,6 +22,7 @@ public interface SailingShipwrightConfig extends Config
 	String HIDE_QUEST_BOATS = "hideQuestBoats";
 	String WIKI_ON_RIGHT_CLICK = "wikiOnRightClick";
 	String TEXT_SIZE = "textSize";
+	String FILTER_BANK = "filterBank";
 
 	@ConfigItem(
 		keyName = SHOW_LOCKED,
@@ -89,5 +90,16 @@ public interface SailingShipwrightConfig extends Config
 	default int textSize()
 	{
 		return 125;
+	}
+
+	@ConfigItem(
+		keyName = FILTER_BANK,
+		name = "Show only the materials in the bank",
+		description = "With a card's box button lit, your bank shows only that upgrade's materials. Needs RuneLite's Bank Tags plugin on.",
+		position = 7
+	)
+	default boolean filterBank()
+	{
+		return true;
 	}
 }

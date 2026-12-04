@@ -85,7 +85,7 @@ final class PartRow
 		final Rectangle r = new Rectangle(x, top, w, h);
 		ink.rowHighlight(r);
 		final int y = top + 2;
-		tag(ink, u.tag, !u.hotspots.isEmpty() && !u.isCargo(), locked ? Ink.RED : Ink.AMBER, x + 2, y + 1);
+		tag(ink, u.tag, !u.hotspots.isEmpty() && !u.isCargo(), locked ? Ink.LABEL : Ink.AMBER, x + 2, y + 1);
 		final Font nm = Ink.ui(9.5f, true, 0.6f);
 		final int b = ink.baseline(nm, y, 12);
 		int chipW = 0;
@@ -96,14 +96,14 @@ final class PartRow
 			chipW = ink.countChipRight(model.materials.count(u.target.materials, u.count()), owned == m.size() ? Materials.Status.ALL
 				: owned > 0 ? Materials.Status.SOME : Materials.Status.NONE, x + w - caretW, b) + 4;
 		}
-		int tx = ink.text(u.title, nm, locked ? Ink.RED : Ink.WHITE, textX, b) + 4;
+		int tx = ink.text(u.title, nm, locked ? Ink.LABEL : Ink.WHITE, textX, b) + 4;
 		final Part shown = u.target != null ? u.target : u.next;
 		if (shown != null)
 		{
 			final Font small = Ink.ui(8f, false, 0.2f);
 			tx = ink.text("▸ ", small, Ink.MUTED, tx, b);
 			final String tier = shown.tier() + (locked ? " · " + u.lockText(model.levels) : "");
-			ink.fitText(tier, small, locked ? Ink.RED : Ink.AMBER, tx, b, x + w - caretW - chipW - tx);
+			ink.fitText(tier, small, locked ? Ink.LABEL : Ink.AMBER, tx, b, x + w - caretW - chipW - tx);
 		}
 		int ly = y + 12;
 		final Font eq = Ink.mono(8.5f, true);
@@ -113,9 +113,9 @@ final class PartRow
 			int lx = textX;
 			if (i == 0)
 			{
-				lx = ink.text("= ", eq, locked ? Ink.RED : Ink.AMBER, textX, lb);
+				lx = ink.text("= ", eq, locked ? Ink.LABEL : Ink.AMBER, textX, lb);
 			}
-			ink.text(lines.get(i), ef, locked ? Ink.LOCKED_EFFECT : Ink.EFFECT, i == 0 ? lx : textX + 12, lb);
+			ink.text(lines.get(i), ef, locked ? Ink.MUTED : Ink.EFFECT, i == 0 ? lx : textX + 12, lb);
 			ly += 11;
 		}
 		ink.textRight("›", Ink.ui(11f, false, 0f), Ink.CARET, x + w - 1, top + h / 2 + 4);
@@ -192,8 +192,12 @@ final class PartRow
 	static int max(Ink ink, PanelModel model, Upgrade u, Consumer<String> select, int x, int top, int w)
 	{
 		final Font small = Ink.ui(8f, false, 0.2f);
-		final String line = u.next == null ? "the top tier" : "next " + u.next.tier() + " @ " + u.next.sailing + " · "
-			+ Wording.summary(StatDelta.between(u.current, u.next), u.next);
+		// MAX, TOP, and LOCKED (the best for your levels is built and the next tier is a few levels away).
+		final Part next = u.state == Upgrade.State.LOCKED ? u.target : u.next;
+		final String line = next == null ? "the top tier"
+			: "next " + next.tier() + " @ " + next.sailing + (u.state == Upgrade.State.LOCKED
+			? ", " + u.lockText(model.levels).replaceFirst("^\\S+ \\d+, ", "") : "") + " · "
+			+ Wording.summary(StatDelta.between(u.current, next), next);
 		final int textX = x + 22;
 		final List<String> lines = ink.wrap(line, small, x + w - 10 - textX);
 		final int h = 2 + 12 + lines.size() * 10 + 3;
@@ -205,18 +209,18 @@ final class PartRow
 		final int b = ink.baseline(nm, y, 12);
 		int tx = ink.text(u.title, nm, Ink.WHITE, textX, b) + 4;
 		tx = ink.text("▸ ", small, Ink.MUTED, tx, b);
-		ink.fitText(u.current.tier(), small, Ink.SOFT, tx, b, x + w - 34 - tx);
+		ink.fitText(u.current == null ? "none" : u.current.tier(), small, Ink.SOFT, tx, b, x + w - 34 - tx);
 		ink.chipRight(u.state == Upgrade.State.TOP ? "TOP" : "MAX", Ink.ui(7f, true, 0.4f), Ink.LABEL, Ink.NAVY_INK, x + w - 10, b, 3, 10);
 		int ly = y + 12;
 		for (String l : lines)
 		{
-			ink.text(l, small, Ink.MUTED, textX, ink.baseline(small, ly, 10));
+			ink.text(l, small, u.state == Upgrade.State.LOCKED ? Ink.LABEL : Ink.MUTED, textX, ink.baseline(small, ly, 10));
 			ly += 10;
 		}
 		ink.textRight("›", Ink.ui(11f, false, 0f), Ink.CARET, x + w - 1, top + h / 2 + 4);
 		ink.line(Ink.ROW_RULE, Ink.THIN, x, top + h, x + w, top + h);
 		ink.region(r, () -> select.accept("U:" + u.tag),
-			PartCard.wiki(model, u.current.name));
+			PartCard.wiki(model, (u.current != null ? u.current : next).name));
 		return top + h + 1;
 	}
 

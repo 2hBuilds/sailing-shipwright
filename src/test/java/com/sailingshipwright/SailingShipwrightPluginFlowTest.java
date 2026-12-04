@@ -5,7 +5,10 @@ import net.runelite.api.Client;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.plugins.banktags.BankTagsService;
+import net.runelite.client.plugins.banktags.TagManager;
 import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.NavigationButton;
 import org.junit.Before;
 import org.junit.Test;
@@ -60,6 +63,9 @@ public class SailingShipwrightPluginFlowTest
 			binder.bind(Client.class).toInstance(client);
 			binder.bind(ClientThread.class).toInstance(clientThread);
 			binder.bind(ItemManager.class).toInstance(itemManager);
+			binder.bind(OverlayManager.class).toInstance(Mockito.mock(OverlayManager.class));
+			binder.bind(BankTagsService.class).toInstance(Mockito.mock(BankTagsService.class));
+			binder.bind(TagManager.class).toInstance(Mockito.mock(TagManager.class));
 			binder.bind(SailingShipwrightConfig.class).toInstance(new SailingShipwrightConfig()
 			{
 			});
@@ -97,6 +103,8 @@ public class SailingShipwrightPluginFlowTest
 		}, new SailingShipwrightConfig()
 		{
 		}, (key, value) ->
+		{
+		}, key ->
 		{
 		});
 		assertNotNull(panel);

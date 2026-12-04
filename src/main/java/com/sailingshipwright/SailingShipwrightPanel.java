@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import javax.swing.Box;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBoxMenuItem;
@@ -70,7 +71,12 @@ public class SailingShipwrightPanel extends PluginPanel
 	 * @param config the settings, read when the menu opens
 	 * @param write writes one setting (key, value) through the config manager
 	 */
-	SailingShipwrightPanel(Runnable resetToDefault, SailingShipwrightConfig config, BiConsumer<String, Object> write)
+	/**
+	 * @param gatherClick what a click on a card's box button does, given the button's key; the view also sends null,
+	 *                    "put out whatever is lit", when another part, spot or boat is selected
+	 */
+	SailingShipwrightPanel(Runnable resetToDefault, SailingShipwrightConfig config, BiConsumer<String, Object> write,
+		Consumer<String> gatherClick)
 	{
 		super();
 		this.config = config;
@@ -78,7 +84,7 @@ public class SailingShipwrightPanel extends PluginPanel
 		this.resetToDefault = resetToDefault;
 		this.support = new SupportLinks("2h Sailing Shipwright", Version.CURRENT, GITHUB_URL, LinkBrowser::browse, this::closeMenu);
 		this.menu = buildMenu();
-		this.view = new ShipwrightView(LinkBrowser::browse);
+		this.view = new ShipwrightView(LinkBrowser::browse, gatherClick);
 
 		setLayout(new BorderLayout(0, 6));
 		setBackground(Ink.PANEL);
@@ -262,6 +268,7 @@ public class SailingShipwrightPanel extends PluginPanel
 		addSwitch(popup, SailingShipwrightConfig.COUNT_INVENTORY, "Count inventory");
 		addSwitch(popup, SailingShipwrightConfig.HIDE_QUEST_BOATS, "Hide quest boats");
 		addSwitch(popup, SailingShipwrightConfig.WIKI_ON_RIGHT_CLICK, "Right-click: Open in wiki");
+		addSwitch(popup, SailingShipwrightConfig.FILTER_BANK, "Show only the materials in the bank");
 		popup.addSeparator();
 		popup.add(sizeMenu());
 		popup.addSeparator();
@@ -304,6 +311,8 @@ public class SailingShipwrightPanel extends PluginPanel
 				return config.countInventory();
 			case SailingShipwrightConfig.HIDE_QUEST_BOATS:
 				return config.hideQuestBoats();
+			case SailingShipwrightConfig.FILTER_BANK:
+				return config.filterBank();
 			default:
 				return config.wikiOnRightClick();
 		}

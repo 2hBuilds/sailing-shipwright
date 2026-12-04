@@ -23,7 +23,7 @@ final class PartCard
 	}
 
 	/** The card for an upgrade; returns the y under it. */
-	static int paint(Ink ink, PanelModel model, Upgrade u, int x0, int top, int w)
+	static int paint(Ink ink, PanelModel model, Boat boat, Upgrade u, int x0, int top, int w)
 	{
 		final int x = x0 + PAD_X;
 		final int iw = w - 2 * PAD_X;
@@ -47,9 +47,17 @@ final class PartCard
 		else if (u.state == Upgrade.State.LOCKED)
 		{
 			right = u.target.sailing + "/" + u.target.construction;
-			rightColour = Ink.RED;
+			rightColour = Ink.LABEL;
 		}
-		final int rx = right.isEmpty() ? x + iw : ink.textRight(right, Ink.mono(8f, false), rightColour, x + iw, b);
+		// The box button takes the top-right corner; the levels sit one step left of it.
+		final String key = u.target == null || u.target.materials.isEmpty() ? null : PanelModel.key(boat, u);
+		final Gather check = key == null ? null : model.materials.gather(u.target.materials, u.count());
+		final int levelsRight = key == null ? x + iw : x + iw - 17;
+		if (key != null)
+		{
+			boxButton(ink, key, check, x + iw - 12, y + 1);
+		}
+		final int rx = right.isEmpty() ? levelsRight : ink.textRight(right, Ink.mono(8f, false), rightColour, levelsRight, b);
 		int hx = ink.fitText(u.title, name, Ink.WHITE, x + tagW + 4, b, rx - x - tagW - 8) + 5;
 		ink.region(new Rectangle(x, y, hx - x, 15), null,
 			wiki(model, shown.name));
@@ -68,7 +76,7 @@ final class PartCard
 		{
 			tx = ink.text(" ▸ ", tierFont, Ink.MUTED, tx, tb);
 			final int ts = tx;
-			tx = ink.text(target, Ink.ui(8.5f, true, 0.4f), u.state == Upgrade.State.LOCKED ? Ink.RED : Ink.AMBER, tx, tb);
+			tx = ink.text(target, Ink.ui(8.5f, true, 0.4f), u.state == Upgrade.State.LOCKED ? Ink.LABEL : Ink.AMBER, tx, tb);
 			ink.region(new Rectangle(ts, y, tx - ts, 15), null, wiki(model, u.target.name));
 		}
 		y += 16;
@@ -85,18 +93,22 @@ final class PartCard
 		}
 		if (u.state == Upgrade.State.LOCKED)
 		{
-			y = ink.paragraph(u.target.name + " · " + u.lockText(model.levels), Ink.ui(8.5f, true, 0.3f), Ink.RED, x, y, iw, 12);
+			// Nothing to build yet: the best for your levels is built; the next tier is close. Blue, as MAX is.
+			y = ink.paragraph("the best you can build at Sailing " + model.levels.sailing + " · next "
+				+ u.target.tier() + ": " + u.lockText(model.levels), Ink.ui(8.5f, true, 0.3f), Ink.LABEL, x, y, iw, 12);
 		}
 
 		if (u.state == Upgrade.State.READY || u.state == Upgrade.State.LOCKED)
 		{
-			y = changes(ink, u.changes, u.target, x, y, iw);
+			y = changes(ink, u.changes, u.target, x, y, iw, u.state == Upgrade.State.LOCKED ? Ink.LABEL : Ink.AMBER);
 			if (u.state == Upgrade.State.READY && u.next != null)
 			{
 				y = ink.paragraph("NEXT " + u.next.tier() + " @ Sailing " + u.next.sailing + ": "
 					+ Wording.summary(StatDelta.between(u.target, u.next), u.next), Ink.ui(7.5f, false, 0.3f), Ink.MUTED, x, y + 1, iw, 11);
 			}
-			y = MaterialsTable.paint(ink, model, u.target.materials, u.count(), Schematics.needed(u.target),
+			y = key != null && key.equals(ink.gatherKey)
+				? MaterialsTable.paintCarry(ink, model, check, u.target, x, y, iw)
+				: MaterialsTable.paint(ink, model, u.target.materials, u.count(), Schematics.needed(u.target),
 				u.target.name, x, y, iw);
 		}
 		else if (u.state == Upgrade.State.MAX)
@@ -166,22 +178,31 @@ final class PartCard
 			final Font on = Ink.ui(9.5f, true, 0.6f);
 			final int ob = ink.baseline(on, y, 14);
 			final String req = o.part.sailing + "/" + o.part.construction + (o.buildable ? " ✓" : "");
-			final int rx = ink.textRight(req, Ink.mono(8f, false), o.buildable ? Ink.GREEN : Ink.RED, ox + ow, ob);
+			final String key = o.part.materials.isEmpty() ? null : PanelModel.key(view.boat, index, o.part);
+			final Gather check = key == null ? null : model.materials.gather(o.part.materials, 1);
+			if (key != null)
+			{
+				boxButton(ink, key, check, ox + ow - 14, y + 2);
+			}
+			final int rx = ink.textRight(req, Ink.mono(8f, false), o.buildable ? Ink.GREEN : Ink.LABEL,
+				key == null ? ox + ow : ox + ow - 19, ob);
 			final String title = (o.ordinal.isEmpty() ? o.part.name : o.ordinal + " " + o.part.name).toUpperCase(Locale.ROOT);
-			final int ex = ink.fitText(title, on, o.buildable ? Ink.WHITE : Ink.RED, ox, ob, rx - ox - 6);
+			final int ex = ink.fitText(title, on, o.buildable ? Ink.WHITE : Ink.LABEL, ox, ob, rx - ox - 6);
 			ink.region(new Rectangle(ox, y, ex - ox, 14), null, wiki(model, o.part.name));
 			y += 14;
 			final String sub = !o.lock.isEmpty() ? o.lock
 				: o.schematic ? "needs a schematic"
 				: Families.CANNON.equals(o.part.family()) ? "the best you can build · a boat holds at most 2"
 				: "the best you can build";
-			y = ink.paragraph(sub, Ink.ui(7.5f, false, 0.3f), o.lock.isEmpty() ? Ink.MUTED : Ink.RED, ox, y, ow, 10);
+			y = ink.paragraph(sub, Ink.ui(7.5f, false, 0.3f), o.lock.isEmpty() ? Ink.MUTED : Ink.LABEL, ox, y, ow, 10);
 			if (!o.part.description.isEmpty())
 			{
 				y = ink.paragraph(o.part.description, Ink.ui(7.5f, false, 0.2f), Ink.MUTED, ox, y, ow, 10);
 			}
-			y = changes(ink, o.changes, o.part, ox, y, ow);
-			y = MaterialsTable.paint(ink, model, o.part.materials, 1, o.schematic, o.part.name, ox, y, ow);
+			y = changes(ink, o.changes, o.part, ox, y, ow, o.buildable ? Ink.AMBER : Ink.LABEL);
+			y = key != null && key.equals(ink.gatherKey)
+				? MaterialsTable.paintCarry(ink, model, check, o.part, ox, y, ow)
+				: MaterialsTable.paint(ink, model, o.part.materials, 1, o.schematic, o.part.name, ox, y, ow);
 			y += 4;
 			ink.measured("opt" + o.part.row, y - oTop);
 			ink.box(o == best ? Ink.AMBER : Ink.LABEL, Ink.THIN, x, oTop, iw - 1, y - oTop);
@@ -192,7 +213,7 @@ final class PartCard
 	}
 
 	/** Number rows (label, before → after, chip) in the .fx grid, then plain-words lines; returns the y under them. */
-	private static int changes(Ink ink, List<StatDelta.Change> changes, Part target, int x, int top, int w)
+	private static int changes(Ink ink, List<StatDelta.Change> changes, Part target, int x, int top, int w, Color tone)
 	{
 		int y = top;
 		final Font label = Ink.ui(8.5f, false, 0.35f);
@@ -210,7 +231,7 @@ final class PartCard
 				continue;
 			}
 			final int b = ink.baseline(after, y, FX);
-			final Color colour = c.worse ? Ink.RED : Ink.AMBER;
+			final Color colour = c.worse ? Ink.RED : tone;
 			ink.fitText(c.label, label, Ink.LABEL, x, b, labelW);
 			ink.textRight(c.before, ink.shrink(c.before, before, 30), Ink.SOFT, beforeRight, b);
 			ink.textCentre("→", arrow, colour, beforeRight + 7, b);
@@ -237,6 +258,39 @@ final class PartCard
 			y = ink.paragraph("= " + (s.isEmpty() ? Wording.NO_CHANGE : s), plain, Ink.PLAIN, x, y, w, 11.5f);
 		}
 		return y;
+	}
+
+	/**
+	 * The inventory-check button: a small crate, 12 px. At rest it is light blue, or green when the inventory already
+	 * holds everything; lit (the check is on for this part) it sits on a filled square, amber or green. A click
+	 * lights it or puts it out. It has no words, so it says what it is once the mouse has rested on it.
+	 */
+	static void boxButton(Ink ink, String key, Gather check, int x, int y)
+	{
+		final boolean lit = key.equals(ink.gatherKey);
+		final boolean ready = check.ready();
+		final Rectangle r = new Rectangle(x - 2, y - 2, 16, 16);
+		final Color tone = ready ? Ink.GREEN : lit ? Ink.AMBER : Ink.LABEL;
+		if (lit)
+		{
+			ink.fill(tone, r.x, r.y, r.width, r.height);
+		}
+		else
+		{
+			ink.rowHighlight(r);
+		}
+		if (ink.paint)
+		{
+			ink.g.setColor(lit ? Ink.AMBER_INK : tone);
+			ink.g.setStroke(new BasicStroke(1f));
+			ink.g.drawRect(x + 1, y + 4, 10, 7);
+			ink.g.drawPolyline(new int[]{x + 1, x + 3, x + 9, x + 11}, new int[]{y + 4, y + 1, y + 1, y + 4}, 4);
+			ink.g.drawLine(x + 4, y + 7, x + 8, y + 7);
+		}
+		ink.button(r, () -> ink.gatherClick.accept(key), HoverCard.Content.tip(lit ? "Inventory check: on" : "Inventory check",
+			lit ? "Click to turn it off. Selecting another part turns it off too."
+				: ready ? "You carry everything this part needs. Click to check it in game."
+				: "Click to check your inventory and bank for what this part needs."));
 	}
 
 	/** The amber frame, the pointer up to the drawing and the SELECTED tag. */

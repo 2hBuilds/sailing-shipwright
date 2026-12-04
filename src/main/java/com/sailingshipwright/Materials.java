@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntFunction;
+import java.util.function.IntPredicate;
 
 /** Have / need for an upgrade's materials, and what all the ready upgrades of a boat still need together. */
 final class Materials
@@ -58,11 +59,24 @@ final class Materials
 
 	private final Holdings holdings;
 	private final IntFunction<String> names;
+	private final IntPredicate stackable;
 
 	Materials(Holdings holdings, IntFunction<String> names)
 	{
+		this(holdings, names, id -> false);
+	}
+
+	Materials(Holdings holdings, IntFunction<String> names, IntPredicate stackable)
+	{
 		this.holdings = holdings;
 		this.names = names;
+		this.stackable = stackable;
+	}
+
+	/** The inventory check for an upgrade's materials, {@code times} over. */
+	Gather gather(List<Part.Need> needs, int times)
+	{
+		return Gather.of(needs, times, holdings, names, stackable);
 	}
 
 	Holdings holdings()
@@ -86,7 +100,8 @@ final class Materials
 		return out;
 	}
 
-	private Line line(int itemId, int need)
+	/** One material's line: how many are needed against what the bank and the inventory hold. */
+	Line line(int itemId, int need)
 	{
 		return new Line(itemId, names.apply(itemId), need, holdings.have(itemId), holdings.bank(itemId),
 			holdings.inventory(itemId));

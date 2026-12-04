@@ -363,7 +363,7 @@ final class BoatDrawing
 		for (int i = 0; i < s.sails.length; i++)
 		{
 			p.fill(s.sails[i], sailLook.selected ? new Color(255, 201, 74, 30) : new Color(207, 233, 255, i == 0 ? 26 : 15));
-			p.stroke(s.sails[i], i == 0 || sailLook.selected || sailLook.locked ? sailLook.colour : Ink.LINE_DIM,
+			p.stroke(s.sails[i], i == 0 || sailLook.selected ? sailLook.colour : Ink.LINE_DIM,
 				new BasicStroke(sailLook.selected ? 1.6f : i == 0 ? 1f : 0.9f));
 		}
 		p.stroke(s.mast, sailLook.colour, new BasicStroke(s.mastWidth));
@@ -533,7 +533,7 @@ final class BoatDrawing
 		p.stroke(ready, Ink.AMBER, new BasicStroke(1.5f));
 		p.fitText("UPGRADE READY", lf, Ink.AMBER, 96, ly + 10.4f, 112);
 		float y = ly + 14;
-		if (view.upgrades.stream().anyMatch(u -> u.slot != null && (u.state == Upgrade.State.MAX || u.state == Upgrade.State.TOP)))
+		if (view.upgrades.stream().anyMatch(u -> u.slot != null && u.state != Upgrade.State.READY))
 		{
 			p.fill(new Rectangle2D.Float(3, y, 18, 7), Ink.LABEL);
 			p.textCentre("MAX", Ink.ui(5.8f, true, 0f), Ink.NAVY_INK, 12, y + 5.7f);
@@ -583,7 +583,7 @@ final class BoatDrawing
 		final Upgrade u = find(view, tag);
 		final boolean sel = ("U:" + tag).equals(selected);
 		final boolean locked = u != null && u.state == Upgrade.State.LOCKED;
-		return new Look(sel ? Ink.AMBER : locked ? Ink.RED : Ink.LINE, sel, locked);
+		return new Look(sel ? Ink.AMBER : Ink.LINE, sel, locked);
 	}
 
 	private static Rectangle2D union(Shape[] shapes)
@@ -651,7 +651,7 @@ final class BoatDrawing
 		{
 			final float yy = y + 1;
 			final Color c = u == null ? Ink.LINE : u.state == Upgrade.State.READY ? Ink.AMBER
-				: u.state == Upgrade.State.LOCKED ? Ink.RED : Ink.LABEL;
+				: Ink.LABEL;
 			final Rectangle2D box = new Rectangle2D.Float(x, yy, w, 12);
 			p.fill(box, Ink.SHEET);
 			p.stroke(box, c, new BasicStroke(1f));
@@ -660,8 +660,8 @@ final class BoatDrawing
 			final float lx = p.text(label, Ink.ui(8.2f, true, 0.5f), Ink.WHITE, x + 14, yy + 9);
 			if (extras && u != null && u.state == Upgrade.State.LOCKED)
 			{
-				lock(p, lx + 3, yy + 1.6f, Ink.RED);
-				p.text(level(u, model), Ink.mono(7.5f, false), Ink.RED, lx + 11, yy + 9);
+				lock(p, lx + 3, yy + 1.6f, Ink.LABEL);
+				p.text(level(u, model), Ink.mono(7.5f, false), Ink.LABEL, lx + 11, yy + 9);
 			}
 			else if (extras && u != null && (u.state == Upgrade.State.MAX || u.state == Upgrade.State.TOP))
 			{
@@ -715,7 +715,7 @@ final class BoatDrawing
 	private static void hatch(Pen p, Rectangle2D r, Look look)
 	{
 		p.hatchLines(r, look.selected ? Ink.AMBER : Ink.LINE_DIM, look.selected ? 0.9f : 0.8f);
-		p.stroke(r, look.selected ? Ink.AMBER : look.locked ? Ink.RED : Ink.LINE, new BasicStroke(look.selected ? 1.4f : 1f));
+		p.stroke(r, look.selected ? Ink.AMBER : Ink.LINE, new BasicStroke(look.selected ? 1.4f : 1f));
 		if (look.selected)
 		{
 			grips(p, r);

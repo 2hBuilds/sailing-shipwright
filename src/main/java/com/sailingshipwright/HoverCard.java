@@ -58,6 +58,12 @@ final class HoverCard
 			this.hint = hint;
 		}
 
+		/** A button's tip: its name and one sentence. */
+		static Content tip(String title, String sentence)
+		{
+			return new Content(title, null, "", Collections.emptyList(), sentence, "");
+		}
+
 		/** A material: need, have (bank and inventory apart), short. */
 		static Content material(Materials.Line l, Image picture, String forPart, boolean bankSeen, boolean wiki)
 		{

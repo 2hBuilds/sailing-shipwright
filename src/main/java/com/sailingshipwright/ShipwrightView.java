@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 /**
  * Everything under the header, painted to the design pictures: the boat tabs, the particulars and the drawing on one
@@ -30,6 +31,7 @@ import javax.swing.SwingUtilities;
 final class ShipwrightView extends JComponent
 {
 	private final Consumer<String> browse;
+	private final Consumer<String> gatherClick;
 	private PanelModel model = PanelModel.LOGGED_OUT;
 	private int boatIndex = -1;
 	/** The selection per boat slot: "U:&lt;tag&gt;" for an upgrade, "S:&lt;index&gt;" for a hotspot. */
@@ -51,9 +53,22 @@ final class ShipwrightView extends JComponent
 	private int laidOutHeight = 200;
 	private int laidOutWidth = -1;
 
-	ShipwrightView(Consumer<String> browse)
+	/** How long the mouse rests on a button before its tip shows. */
+	static final int TIP_DELAY_MS = 694;
+	/** The button the mouse rests on (its region, layout units), or null; and whether its wait has passed. */
+	private Rectangle tipRegion;
+	private boolean tipShown;
+	private final Timer tipTimer = new Timer(TIP_DELAY_MS, e ->
+	{
+		tipShown = true;
+		repaint();
+	});
+
+	ShipwrightView(Consumer<String> browse, Consumer<String> gatherClick)
 	{
 		this.browse = browse;
+		this.gatherClick = gatherClick;
+		tipTimer.setRepeats(false);
 		setOpaque(false);
 		final MouseAdapter mouseAdapter = new MouseAdapter()
 		{
@@ -63,7 +78,12 @@ final class ShipwrightView extends JComponent
 				mouse = e.getPoint();
 				final Ink.Region r = at(logical(e.getPoint()));
 				final Rectangle next = r == null ? null : r.bounds;
-				if (next == null ? hovered != null : !next.equals(hovered) || r.card != null)
+				final Rectangle tip = r == null || r.tip == null ? null : r.bounds;
+				if (tip == null ? tipRegion != null : !tip.equals(tipRegion))
+				{
+					restOn(tip);
+				}
+				if (next == null ? hovered != null : !next.equals(hovered) || r.card != null || tipShown)
 				{
 					hovered = next;
 					repaint();
@@ -75,12 +95,14 @@ final class ShipwrightView extends JComponent
 			{
 				hovered = null;
 				mouse = null;
+				restOn(null);
 				repaint();
 			}
 
 			@Override
 			public void mousePressed(MouseEvent e)
 			{
+				restOn(null);
 				final Ink.Region r = at(logical(e.getPoint()));
 				if (r == null)
 				{
@@ -103,6 +125,36 @@ final class ShipwrightView extends JComponent
 		addMouseMotionListener(mouseAdapter);
 	}
 
+	/**
+	 * The mouse came onto a button with a tip (its region), or left one (null): the tip shows once the mouse has been
+	 * on the button for {@link #TIP_DELAY_MS}, and goes when the mouse leaves it or clicks.
+	 */
+	private void restOn(Rectangle region)
+	{
+		final boolean wasShown = tipShown;
+		tipRegion = region;
+		tipShown = false;
+		if (region == null)
+		{
+			tipTimer.stop();
+		}
+		else
+		{
+			tipTimer.restart();
+		}
+		if (wasShown)
+		{
+			repaint();
+		}
+	}
+
+	@Override
+	public void removeNotify()
+	{
+		tipTimer.stop();
+		super.removeNotify();
+	}
+
 	void setModel(PanelModel next)
 	{
 		final boolean firstBoats = model.boats.isEmpty() && !next.boats.isEmpty();
@@ -111,6 +163,7 @@ final class ShipwrightView extends JComponent
 		{
 			boatIndex = next.boats.isEmpty() ? -1 : next.defaultIndex;
 		}
+		dropStrayCheck();
 		relayout();
 	}
 
@@ -118,7 +171,25 @@ final class ShipwrightView extends JComponent
 	void selectBoat(int index)
 	{
 		boatIndex = index;
+		dropStrayCheck();
 		relayout();
+	}
+
+	/**
+	 * Puts the inventory check out when the card it was lit on is no longer the one shown (another part, spot or boat
+	 * was selected): the check, in the panel and in game, is always for the part in front of the player.
+	 */
+	private void dropStrayCheck()
+	{
+		if (model.gather == null || model.boats.isEmpty())
+		{
+			return;
+		}
+		final PanelModel.BoatView view = model.boats.get(Math.max(0, Math.min(boatIndex, model.boats.size() - 1)));
+		if (!PanelModel.onCard(model.gather.key, view.boat, selectedKey(view)))
+		{
+			gatherClick.accept(null);
+		}
 	}
 
 	/** Selects a callout, part row or hotspot of the shown boat ("U:A", "S:6"). */
@@ -127,6 +198,7 @@ final class ShipwrightView extends JComponent
 		if (boatIndex >= 0)
 		{
 			selection.put(model.boats.get(boatIndex).boat.slot, key);
+			dropStrayCheck();
 			relayout();
 		}
 	}
@@ -203,6 +275,8 @@ final class ShipwrightView extends JComponent
 			final Ink ink = new Ink(g, layoutWidth(w), false, null, heights);
 			ink.expanded = expanded;
 			ink.toggle = this::toggleMaterial;
+			ink.gatherKey = model.gather == null ? null : model.gather.key;
+			ink.gatherClick = gatherClick;
 			final int h = render(ink);
 			regions = ink.regions;
 			return Math.round(h * zoom);
@@ -238,12 +312,20 @@ final class ShipwrightView extends JComponent
 			final Ink ink = new Ink(zoomed, layoutWidth(getWidth()), true, hovered, heights);
 			ink.expanded = expanded;
 			ink.toggle = this::toggleMaterial;
+			ink.gatherKey = model.gather == null ? null : model.gather.key;
+			ink.gatherClick = gatherClick;
 			final int h = Math.round(render(ink) * zoom);
 			regions = ink.regions;
 			final Ink.Region r = hovered == null ? null : at(new Point(hovered.x + 1, hovered.y + 1));
 			if (r != null && r.card != null && mouse != null)
 			{
 				HoverCard.paint(g, r.card, mouse.x, mouse.y, getWidth(), Math.max(h, getHeight()));
+			}
+			final Ink.Region rested = tipShown && tipRegion != null && mouse != null
+				? at(new Point(tipRegion.x + 1, tipRegion.y + 1)) : null;
+			if (rested != null && rested.tip != null)
+			{
+				HoverCard.paint(g, rested.tip, mouse.x, mouse.y, getWidth(), Math.max(h, getHeight()));
 			}
 			if (h != laidOutHeight)
 			{
@@ -302,7 +384,7 @@ final class ShipwrightView extends JComponent
 		final Upgrade selectedUpgrade = selected.startsWith("U:") ? BoatDrawing.find(view, selected.substring(2)) : null;
 		if (selectedUpgrade != null)
 		{
-			y = PartCard.paint(ink, model, selectedUpgrade, 0, y, w);
+			y = PartCard.paint(ink, model, view.boat, selectedUpgrade, 0, y, w);
 		}
 		else if (selected.startsWith("S:"))
 		{
@@ -319,12 +401,13 @@ final class ShipwrightView extends JComponent
 			{
 				continue;
 			}
-			if (u.state == Upgrade.State.READY || u.state == Upgrade.State.LOCKED)
+			if (u.state == Upgrade.State.READY)
 			{
 				others.add(u);
 			}
-			else if (u.slot != null || u.isCargo())
+			else if (u.slot != null || u.isCargo() || u.state == Upgrade.State.LOCKED)
 			{
+				// Nothing to build now: maxed for your levels, its next tier close (LOCKED) or further off.
 				maxed.add(u);
 			}
 			else
@@ -332,10 +415,9 @@ final class ShipwrightView extends JComponent
 				idle.add(u);
 			}
 		}
-		others.sort((a, b) -> Boolean.compare(a.state == Upgrade.State.LOCKED, b.state == Upgrade.State.LOCKED));
 		if (!others.isEmpty())
 		{
-			y = PartRow.heading(ink, "Δ" + others.stream().filter(u -> u.state == Upgrade.State.READY).count(), false,
+			y = PartRow.heading(ink, "Δ" + others.size(), false,
 				selectedUpgrade == null ? "PARTS" : "OTHER PARTS", model.materialsInRows ? "mats have/need · click ›" : "click ›",
 				false, 0, y, w);
 			for (Upgrade u : others)
@@ -499,9 +581,11 @@ final class ShipwrightView extends JComponent
 		final Stats now = view.totals;
 		Stats after = now;
 		boolean freeSpot = false;
+		boolean nextTier = false;
 		if (selected.startsWith("U:"))
 		{
 			final Upgrade u = BoatDrawing.find(view, selected.substring(2));
+			nextTier = u != null && u.state == Upgrade.State.LOCKED;
 			if (u != null && u.target != null)
 			{
 				after = view.boat.totalsWith(u.current, u.target);
@@ -527,8 +611,9 @@ final class ShipwrightView extends JComponent
 		final Font head = Ink.ui(7f, false, 0.8f);
 		final int hb = ink.baseline(head, y, 9);
 		final int hx = ink.text(view.boat.aboard ? "PARTICULARS NOW" : "PARTICULARS", head, Ink.LABEL, x, hb) + 6;
-		final String legend = freeSpot ? "a free spot changes none" : "amber = after this part";
-		ink.textRight(ink.fit(legend, Ink.ui(7f, false, 0.3f), w - 5 - hx), Ink.ui(7f, false, 0.3f), Ink.AMBER, w - 5, hb);
+		final String legend = freeSpot ? "a free spot changes none" : nextTier ? "blue = after the next tier" : "amber = after this part";
+		final Color tone = nextTier ? Ink.LABEL : Ink.AMBER;
+		ink.textRight(ink.fit(legend, Ink.ui(7f, false, 0.3f), w - 5 - hx), Ink.ui(7f, false, 0.3f), tone, w - 5, hb);
 		y += 10;
 		// Four columns as the pictures have them; two when the text is set large and the room is short.
 		final int n = w >= 165 ? 4 : 2;
@@ -560,7 +645,7 @@ final class ShipwrightView extends JComponent
 			final int vx = ink.text(cells[i][1], value, Ink.WHITE, cx, vb);
 			if (changed)
 			{
-				ink.fitText("→" + cells[i][2], up, Ink.AMBER, vx, vb, Math.max(10, cx + cw - vx));
+				ink.fitText("→" + cells[i][2], up, tone, vx, vb, Math.max(10, cx + cw - vx));
 			}
 		}
 		y += 21 * ((cells.length + n - 1) / n);
@@ -574,7 +659,7 @@ final class ShipwrightView extends JComponent
 			final Stats.Kind k = (Stats.Kind) i[0];
 			final boolean has = now.has(k);
 			final boolean gains = !has && after.has(k);
-			runs.add(new Object[]{has ? "✓ " : gains ? "→✓ " : "✗ ", im, has ? Ink.GREEN : gains ? Ink.AMBER : Ink.RED_DEEP});
+			runs.add(new Object[]{has ? "✓ " : gains ? "→✓ " : "✗ ", im, has ? Ink.GREEN : gains ? tone : Ink.RED_DEEP});
 			runs.add(new Object[]{i[1] + "  ", im, Ink.SOFT});
 		}
 		y = PartRow.runs(ink, runs, x, y, w - 2 * x, 10) + 1;

@@ -19,6 +19,8 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.events.WidgetClosed;
+import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.RuneLiteProperties;
@@ -27,10 +29,17 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.game.ItemManager;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDependency;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.banktags.BankTagsPlugin;
+import net.runelite.client.plugins.banktags.BankTagsService;
+import net.runelite.client.plugins.banktags.TagManager;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.OverlayManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,6 +48,7 @@ import org.slf4j.LoggerFactory;
  * each upgrade would do and what it needs. The model is rebuilt at most once a tick on the client thread and handed
  * to the panel on the Swing thread.
  */
+@PluginDependency(BankTagsPlugin.class)
 @PluginDescriptor(
 	name = "2h Sailing Shipwright",
 	internalName = "sailing-shipwright",
@@ -73,13 +83,37 @@ public class SailingShipwrightPlugin extends Plugin
 	@Inject
 	private SailingShipwrightConfig config;
 
+	@Inject
+	private OverlayManager overlayManager;
+
+	/** RuneLite's own Bank Tags: the public way for a plugin to show the bank filtered to a set of items. */
+	@Inject
+	private BankTagsService bankTagsService;
+
+	@Inject
+	private TagManager tagManager;
+
 	private NavigationButton navButton;
 	private SailingShipwrightPanel panel;
+	private GatherItemsOverlay itemsOverlay;
+	private GatherBoxOverlay boxOverlay;
 
 	/** Live state, client thread only. */
 	private PartCatalog catalog;
 	private Map<Integer, Integer> inventory = Collections.emptyMap();
+	private Map<Integer, Integer> inventoryNoted = Collections.emptyMap();
+	private int freeSlots = Holdings.INVENTORY_SLOTS;
 	private Map<Integer, Integer> bank = Collections.emptyMap();
+	/** The lit box button's key ({@link PanelModel#key}); null when none is lit. */
+	private String gatherKey;
+	/** The bank's window is up, as its opening and closing said. */
+	private boolean bankWindowOpen;
+	/** The key the bank was last filtered for while it has been open; null once it closes. */
+	private String filteredFor;
+	/** The bank tag registered for the lit button; null when none. */
+	private String registeredTag;
+	/** What the overlays draw from; null when no button is lit. */
+	private volatile GatherState gatherState;
 	private boolean bankSeen;
 	private long bankSeenAt;
 	/** The RS profile the bank copy was loaded for; null when none loaded. */
@@ -100,7 +134,12 @@ public class SailingShipwrightPlugin extends Plugin
 	protected void startUp()
 	{
 		panel = new SailingShipwrightPanel(this::resetSettings, config,
-			(key, value) -> configManager.setConfiguration(SailingShipwrightConfig.GROUP, key, value));
+			(key, value) -> configManager.setConfiguration(SailingShipwrightConfig.GROUP, key, value),
+			key -> clientThread.invoke(() -> toggleGather(key)));
+		itemsOverlay = new GatherItemsOverlay(() -> gatherState, itemManager);
+		boxOverlay = new GatherBoxOverlay(client, () -> gatherState, this::bankOpen, itemManager::getImage);
+		overlayManager.add(itemsOverlay);
+		overlayManager.add(boxOverlay);
 		navButton = NavigationButton.builder()
 			.tooltip("2h Sailing Shipwright")
 			.icon(NavIcon.create())
@@ -122,6 +161,8 @@ public class SailingShipwrightPlugin extends Plugin
 			navButton = null;
 		}
 		panel = null;
+		overlayManager.remove(itemsOverlay);
+		overlayManager.remove(boxOverlay);
 		clientThread.invoke(this::clearLiveState);
 	}
 
@@ -130,7 +171,7 @@ public class SailingShipwrightPlugin extends Plugin
 	{
 		for (String key : new String[]{SailingShipwrightConfig.SHOW_LOCKED, SailingShipwrightConfig.MATERIALS_IN_ROWS,
 			SailingShipwrightConfig.COUNT_INVENTORY, SailingShipwrightConfig.HIDE_QUEST_BOATS, SailingShipwrightConfig.WIKI_ON_RIGHT_CLICK,
-			SailingShipwrightConfig.TEXT_SIZE})
+			SailingShipwrightConfig.TEXT_SIZE, SailingShipwrightConfig.FILTER_BANK})
 		{
 			configManager.unsetConfiguration(SailingShipwrightConfig.GROUP, key);
 		}
@@ -160,8 +201,7 @@ public class SailingShipwrightPlugin extends Plugin
 		final int id = event.getContainerId();
 		if (id == InventoryID.INV)
 		{
-			inventoryRead = true;
-			inventory = count(event.getItemContainer());
+			readInventory(event.getItemContainer());
 			dirty = true;
 		}
 		else if (id == InventoryID.BANK)
@@ -218,32 +258,189 @@ public class SailingShipwrightPlugin extends Plugin
 		loadBankCopy();
 		if (!inventoryRead)
 		{
-			inventoryRead = true;
-			inventory = count(client.getItemContainer(InventoryID.INV));
+			readInventory(client.getItemContainer(InventoryID.INV));
 			dirty = true;
 		}
-		if (!dirty)
+		if (dirty)
 		{
-			return;
+			dirty = false;
+			rebuild();
 		}
-		dirty = false;
+		syncBankFilter();
+	}
+
+	/** Builds the model and what the overlays draw from, and hands the model to the panel. Client thread. */
+	private void rebuild()
+	{
 		if (catalog == null)
 		{
 			catalog = new PartCatalog(new ClientGameData(client, itemManager));
 		}
 		final GameData game = new ClientGameData(client, itemManager);
 		final Levels levels = new Levels(client.getRealSkillLevel(Skill.SAILING), client.getRealSkillLevel(Skill.CONSTRUCTION));
-		final Holdings holdings = new Holdings(bank, inventory, bankSeen, bankSeenAt, config.countInventory());
+		final Holdings holdings = new Holdings(bank, inventory, inventoryNoted, freeSlots, bankSeen, bankSeenAt,
+			config.countInventory());
 		try
 		{
-			final PanelModel model = PanelModel.build(game, catalog, levels, holdings, config);
+			final PanelModel model = PanelModel.build(game, catalog, levels, holdings, config, gatherKey);
 			lastModel = model;
+			if (model.gather == null)
+			{
+				// Nothing lit, or what was lit is gone (the part was built): the check ends by itself.
+				gatherKey = null;
+				gatherState = null;
+			}
+			else
+			{
+				gatherState = new GatherState(model.gather.key, model.gather.part.name,
+					model.materials.gather(model.gather.part.materials, model.gather.times),
+					model.gather.part.table == PartTable.FACILITY);
+			}
 			publish(model);
 		}
 		catch (RuntimeException e)
 		{
 			log.warn("could not read the boats", e);
 		}
+	}
+
+	/**
+	 * A click on a card's box button: lights it for that upgrade, or puts it out when it is the lit one. While it is
+	 * lit the Missing box and the marks on items stay up, bank open or closed. A null key puts out whatever is lit
+	 * (the panel sends it when another part, spot or boat is selected). Client thread.
+	 */
+	void toggleGather(String key)
+	{
+		if (client.getGameState() != GameState.LOGGED_IN)
+		{
+			return;
+		}
+		if (key == null && gatherKey == null)
+		{
+			return;
+		}
+		if (key == null || key.equals(gatherKey))
+		{
+			gatherKey = null;
+		}
+		else
+		{
+			gatherKey = key;
+			filteredFor = null;
+		}
+		rebuild();
+		syncBankFilter();
+	}
+
+	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded event)
+	{
+		if (event.getGroupId() == InterfaceID.BANKMAIN)
+		{
+			bankWindowOpen = true;
+		}
+	}
+
+	@Subscribe
+	public void onWidgetClosed(WidgetClosed event)
+	{
+		if (event.getGroupId() == InterfaceID.BANKMAIN)
+		{
+			bankWindowOpen = false;
+		}
+	}
+
+	/**
+	 * Whether the bank's window is up: its opening and closing say so, and so does the window itself (its window, not
+	 * its item grid, which the worn-items view hides), which covers a bank that was open before the plugin started.
+	 */
+	boolean bankOpen()
+	{
+		if (bankWindowOpen)
+		{
+			return true;
+		}
+		final Widget window = client.getWidget(InterfaceID.Bankmain.UNIVERSE);
+		return window != null && !window.isHidden();
+	}
+
+	/**
+	 * Keeps the bank in step with the lit button: when the bank opens with a button lit (or one is lit while it is
+	 * open), the bank shows only that part's materials, through Bank Tags' own service; when the button goes out, the
+	 * bank goes back. It filters once per opening, so a bank tab the player clicks afterwards stays theirs.
+	 */
+	private void syncBankFilter()
+	{
+		final GatherState s = gatherState;
+		final boolean open = bankOpen();
+		if (!open)
+		{
+			filteredFor = null;
+		}
+		if (s == null || !config.filterBank())
+		{
+			dropBankFilter();
+			return;
+		}
+		if (!open || s.key.equals(filteredFor))
+		{
+			return;
+		}
+		filteredFor = s.key;
+		try
+		{
+			if (registeredTag != null && !registeredTag.equals(s.tagName()))
+			{
+				tagManager.unregisterTag(registeredTag);
+			}
+			registeredTag = s.tagName();
+			tagManager.registerTag(registeredTag, this::isMaterial);
+			bankTagsService.openBankTag(registeredTag, BankTagsService.OPTION_NO_LAYOUT);
+		}
+		catch (RuntimeException e)
+		{
+			// Bank Tags is not ready: the numbers and the Missing box still work without the filter.
+			log.debug("bank filter not applied", e);
+		}
+	}
+
+	/**
+	 * Takes our tag off the bank (when it is the one showing) and out of Bank Tags. Does nothing, and asks the game
+	 * nothing, when no tag is registered.
+	 */
+	private void dropBankFilter()
+	{
+		if (registeredTag == null)
+		{
+			return;
+		}
+		try
+		{
+			if (registeredTag.equals(bankTagsService.getActiveTag()))
+			{
+				bankTagsService.closeBankTag();
+			}
+			tagManager.unregisterTag(registeredTag);
+		}
+		catch (RuntimeException e)
+		{
+			log.debug("bank filter not removed", e);
+		}
+		registeredTag = null;
+		filteredFor = null;
+	}
+
+	/** Whether an item is one of the lit part's materials (the bank tag's test). */
+	private boolean isMaterial(int itemId)
+	{
+		final GatherState s = gatherState;
+		return s != null && s.gather.row(itemManager.canonicalize(itemId)) != null;
+	}
+
+	/** What the overlays draw from (read by the flow tests). */
+	GatherState gatherState()
+	{
+		return gatherState;
 	}
 
 	/** The bank copy for this account, once its RS profile is known. */
@@ -275,6 +472,12 @@ public class SailingShipwrightPlugin extends Plugin
 		bankSeenAt = 0;
 		bankProfile = null;
 		inventoryRead = false;
+		inventoryNoted = Collections.emptyMap();
+		freeSlots = Holdings.INVENTORY_SLOTS;
+		gatherKey = null;
+		gatherState = null;
+		bankWindowOpen = false;
+		dropBankFilter();
 		dirty = true;
 	}
 
@@ -310,6 +513,12 @@ public class SailingShipwrightPlugin extends Plugin
 		{
 			return Collections.emptyMap();
 		}
+		final int[][] idsAndQuantities = contents(container);
+		return new HashMap<>(Holdings.count(new ClientGameData(client, itemManager), idsAndQuantities[0], idsAndQuantities[1]));
+	}
+
+	private static int[][] contents(ItemContainer container)
+	{
 		final Item[] items = container.getItems();
 		final int[] ids = new int[items.length];
 		final int[] quantities = new int[items.length];
@@ -318,7 +527,32 @@ public class SailingShipwrightPlugin extends Plugin
 			ids[i] = items[i].getId();
 			quantities[i] = items[i].getQuantity();
 		}
-		return new HashMap<>(Holdings.count(new ClientGameData(client, itemManager), ids, quantities));
+		return new int[][]{ids, quantities};
+	}
+
+	/** Reads the inventory: what is carried, which of it is noted, and how many slots are free. */
+	private void readInventory(ItemContainer container)
+	{
+		inventoryRead = true;
+		inventory = count(container);
+		if (container == null)
+		{
+			inventoryNoted = Collections.emptyMap();
+			freeSlots = Holdings.INVENTORY_SLOTS;
+			return;
+		}
+		final int[][] idsAndQuantities = contents(container);
+		inventoryNoted = new HashMap<>(Holdings.countNoted(new ClientGameData(client, itemManager), idsAndQuantities[0],
+			idsAndQuantities[1]));
+		int used = 0;
+		for (int i = 0; i < idsAndQuantities[0].length; i++)
+		{
+			if (idsAndQuantities[0][i] >= 0 && idsAndQuantities[1][i] > 0)
+			{
+				used++;
+			}
+		}
+		freeSlots = Math.max(0, Holdings.INVENTORY_SLOTS - used);
 	}
 
 	private static Set<Integer> watched()

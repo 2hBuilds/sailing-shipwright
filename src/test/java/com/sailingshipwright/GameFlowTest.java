@@ -3,6 +3,10 @@ package com.sailingshipwright;
 import com.google.inject.Guice;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
@@ -13,22 +17,36 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.events.WidgetClosed;
+import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.gameval.DBTableID.SailingBoat;
 import net.runelite.api.gameval.DBTableID.SailingBoatHotspot;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.plugins.banktags.BankTag;
+import net.runelite.client.plugins.banktags.BankTagsService;
+import net.runelite.client.plugins.banktags.TagManager;
 import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayManager;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 
 /**
  * The real plugin class driven through its event handlers, the game's answers coming from the example account
@@ -42,6 +60,13 @@ public class GameFlowTest
 	private SailingShipwrightPlugin plugin;
 	private final Map<String, String> profile = new HashMap<>();
 	private ItemContainer inventory;
+	private ShipwrightView view;
+	/** The bank's window; null while the bank is closed. */
+	private Widget bankWindow;
+	private boolean filterBank = true;
+	private BankTagsService bankTags;
+	private TagManager tagManager;
+	private OverlayManager overlays;
 
 	@Before
 	public void setUp()
@@ -57,12 +82,18 @@ public class GameFlowTest
 		Mockito.when(client.getRealSkillLevel(Skill.SAILING)).thenReturn(70);
 		Mockito.when(client.getRealSkillLevel(Skill.CONSTRUCTION)).thenReturn(65);
 		Mockito.when(client.getItemContainer(InventoryID.INV)).thenAnswer(c -> inventory);
+		Mockito.when(client.getWidget(InterfaceID.Bankmain.UNIVERSE)).thenAnswer(c -> bankWindow);
+		bankTags = Mockito.mock(BankTagsService.class);
+		tagManager = Mockito.mock(TagManager.class);
+		overlays = Mockito.mock(OverlayManager.class);
 
 		final ItemManager items = Mockito.mock(ItemManager.class);
 		Mockito.when(items.getItemComposition(anyInt())).thenAnswer(c ->
 		{
 			final ItemComposition ic = Mockito.mock(ItemComposition.class);
 			Mockito.when(ic.getName()).thenReturn(game.itemName(c.getArgument(0)));
+			Mockito.when(ic.getNote()).thenReturn(game.noted(c.getArgument(0)) ? 799 : -1);
+			Mockito.when(ic.isStackable()).thenReturn(game.stackable(c.getArgument(0)));
 			return ic;
 		});
 		Mockito.when(items.canonicalize(anyInt())).thenAnswer(c -> game.canonical(c.getArgument(0)));
@@ -83,19 +114,91 @@ public class GameFlowTest
 			return null;
 		}).when(clientThread).invoke(any(Runnable.class));
 
+		final ClientToolbar toolbar = Mockito.mock(ClientToolbar.class);
 		plugin = new SailingShipwrightPlugin();
 		Guice.createInjector(binder ->
 		{
-			binder.bind(ClientToolbar.class).toInstance(Mockito.mock(ClientToolbar.class));
+			binder.bind(ClientToolbar.class).toInstance(toolbar);
 			binder.bind(ConfigManager.class).toInstance(config);
 			binder.bind(Client.class).toInstance(client);
 			binder.bind(ClientThread.class).toInstance(clientThread);
 			binder.bind(ItemManager.class).toInstance(items);
+			binder.bind(OverlayManager.class).toInstance(overlays);
+			binder.bind(BankTagsService.class).toInstance(bankTags);
+			binder.bind(TagManager.class).toInstance(tagManager);
 			binder.bind(SailingShipwrightConfig.class).toInstance(new SailingShipwrightConfig()
 			{
+				@Override
+				public boolean filterBank()
+				{
+					return filterBank;
+				}
 			});
 		}).injectMembers(plugin);
 		plugin.startUp();
+		// The panel the plugin made, as the sidebar holds it: the tests select cards in it as the mouse does.
+		final ArgumentCaptor<NavigationButton> button = ArgumentCaptor.forClass(NavigationButton.class);
+		Mockito.verify(toolbar).addNavigation(button.capture());
+		view = ((SailingShipwrightPanel) button.getValue().getPanel()).view();
+	}
+
+	/**
+	 * Lets the panel catch up: the plugin hands it each model on the Swing thread, and the panel may answer (it puts
+	 * the inventory check out when its card is no longer the one shown). Nothing runs beside the test after this.
+	 */
+	private void settle()
+	{
+		onPanel(() ->
+		{
+		});
+	}
+
+	/** Runs {@code task} on the Swing thread, after everything already waiting there, and waits for it. */
+	private static void onPanel(Runnable task)
+	{
+		final CountDownLatch done = new CountDownLatch(1);
+		final AtomicReference<Throwable> failure = new AtomicReference<>();
+		SwingUtilities.invokeLater(() ->
+		{
+			try
+			{
+				task.run();
+			}
+			catch (RuntimeException | Error e)
+			{
+				failure.set(e);
+			}
+			finally
+			{
+				done.countDown();
+			}
+		});
+		try
+		{
+			assertTrue("the Swing thread answered", done.await(20, TimeUnit.SECONDS));
+		}
+		catch (InterruptedException e)
+		{
+			throw new AssertionError(e);
+		}
+		if (failure.get() != null)
+		{
+			throw new AssertionError(failure.get());
+		}
+	}
+
+	/** Selects a card in the panel ("U:A", "S:9"), as a click on its callout does. */
+	private void show(String selection)
+	{
+		settle();
+		onPanel(() -> view.select(selection));
+	}
+
+	/** A click on a card's box button. */
+	private void toggle(String key)
+	{
+		plugin.toggleGather(key);
+		settle();
 	}
 
 	private void state(GameState s)
@@ -104,6 +207,7 @@ public class GameFlowTest
 		final GameStateChanged e = new GameStateChanged();
 		e.setGameState(s);
 		plugin.onGameStateChanged(e);
+		settle();
 	}
 
 	private void varbit(int id, int value)
@@ -118,6 +222,7 @@ public class GameFlowTest
 	private PanelModel tick()
 	{
 		plugin.onGameTick(new GameTick());
+		settle();
 		return plugin.lastModel();
 	}
 
@@ -248,5 +353,328 @@ public class GameFlowTest
 		state(GameState.LOGGED_IN);
 		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.BANK, container(FakeGameData.LEAD_BAR, 9)));
 		assertTrue(profile.get(BankMemory.KEY).endsWith("|" + FakeGameData.LEAD_BAR + ":9"));
+	}
+
+	// ---- The inventory check (the box button): frozen 2026-12-04.
+
+	/** The adamant cannon offered at the sloop's free spot 9: 4 camphor planks, 16 adamantite nails, 8 adamantite bars. */
+	private Part cannon(PanelModel m)
+	{
+		final PanelModel.BoatView sloop = boat(m, Boat.SLOOP);
+		for (HotspotAdvisor.Option o : sloop.freeOptions.get(sloop.boat.hotspots.get(9).index))
+		{
+			if (o.part.name.equals("Adamant cannon"))
+			{
+				return o.part;
+			}
+		}
+		throw new AssertionError("no adamant cannon at spot 9");
+	}
+
+	/** The key of that cannon's box button, its spot's card selected in the panel as it is when the button is clicked. */
+	private String cannonKey(PanelModel m)
+	{
+		final PanelModel.BoatView sloop = boat(m, Boat.SLOOP);
+		show("S:" + sloop.boat.hotspots.get(9).index);
+		return PanelModel.key(sloop.boat, sloop.boat.hotspots.get(9).index, cannon(m));
+	}
+
+	private void openBank(int... idQty)
+	{
+		bankWindow = Mockito.mock(Widget.class);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.BANK, container(idQty)));
+	}
+
+	private void carry(int... idQty)
+	{
+		inventory = container(idQty);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
+	@Test
+	public void theBoxButtonLightsForOnePartAndGoesOutOnASecondClick()
+	{
+		state(GameState.LOGGED_IN);
+		final String key = cannonKey(tick());
+		toggle(key);
+		assertEquals(key, plugin.lastModel().gather.key);
+		assertEquals("Adamant cannon", plugin.gatherState().partName);
+		assertTrue("a cannon is a facility: a saw and a hammer too", plugin.gatherState().facility);
+		assertEquals(3, plugin.gatherState().gather.rows.size());
+
+		toggle(key);
+		assertNull(plugin.lastModel().gather);
+		assertNull(plugin.gatherState());
+	}
+
+	@Test
+	public void aNullKeyPutsOutWhateverIsLitAndDoesNothingWhenNothingIs()
+	{
+		// The panel sends it when another part, spot or boat is selected (the user's rule, 2026-12-04).
+		state(GameState.LOGGED_IN);
+		final PanelModel unlit = tick();
+		toggle(null);
+		assertTrue("nothing lit: nothing rebuilt", unlit == plugin.lastModel());
+
+		toggle(cannonKey(unlit));
+		assertNotNull(plugin.gatherState());
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		Mockito.when(bankTags.getActiveTag()).thenReturn("adamant cannon materials");
+		toggle(null);
+		assertNull(plugin.gatherState());
+		assertNull(plugin.lastModel().gather);
+		Mockito.verify(bankTags).closeBankTag();
+		Mockito.verify(tagManager).unregisterTag("adamant cannon materials");
+	}
+
+	@Test
+	public void selectingAnotherPartPutsTheCheckOutAndItsOwnButtonLightsIt()
+	{
+		// The user's rule, 2026-12-04: the check is only ever for the part in front of the player.
+		state(GameState.LOGGED_IN);
+		final PanelModel m = tick();
+		final PanelModel.BoatView sloop = boat(m, Boat.SLOOP);
+		Upgrade hull = null;
+		for (Upgrade u : sloop.upgrades)
+		{
+			if (u.target != null && !u.target.materials.isEmpty())
+			{
+				hull = u;
+				break;
+			}
+		}
+		assertNotNull(hull);
+		toggle(cannonKey(m));
+		assertEquals("Adamant cannon", plugin.gatherState().partName);
+
+		show("U:" + hull.tag);
+		settle();
+		assertNull("another part selected: the cannon's check is out", plugin.gatherState());
+		assertNull(plugin.lastModel().gather);
+
+		toggle(PanelModel.key(sloop.boat, hull));
+		assertEquals(hull.target.name, plugin.gatherState().partName);
+		assertEquals(PanelModel.key(sloop.boat, hull), plugin.lastModel().gather.key);
+	}
+
+	@Test
+	public void selectingAnotherBoatPutsTheCheckOut()
+	{
+		state(GameState.LOGGED_IN);
+		toggle(cannonKey(tick()));
+		assertNotNull(plugin.gatherState());
+		settle();
+		onPanel(() -> view.selectBoat(1));
+		settle();
+		assertNull(plugin.gatherState());
+	}
+
+	@Test
+	public void theCheckFollowsTheInventoryAndTheBank()
+	{
+		state(GameState.LOGGED_IN);
+		toggle(cannonKey(tick()));
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420, FakeGameData.ADAMANTITE_BAR, 12);
+		carry(FakeGameData.ADAMANTITE_NAILS, 6, FakeGameData.CAMPHOR_PLANK_NOTED, 4);
+		tick();
+		Gather g = plugin.gatherState().gather;
+		assertEquals("ten more nails to take out", 10, g.row(FakeGameData.ADAMANTITE_NAILS).take());
+		assertEquals(8, g.row(FakeGameData.ADAMANTITE_BAR).take());
+		assertEquals("noted planks are flagged, not counted", 4, g.row(FakeGameData.CAMPHOR_PLANK).unnote());
+		assertFalse(g.row(FakeGameData.CAMPHOR_PLANK).ok());
+		assertEquals(0, g.row(FakeGameData.CAMPHOR_PLANK).take());
+		assertEquals("2 slots used, 26 free", 26, g.freeSlots);
+		assertFalse(g.ready());
+
+		carry(FakeGameData.CAMPHOR_PLANK, 1, FakeGameData.CAMPHOR_PLANK, 1, FakeGameData.CAMPHOR_PLANK, 1,
+			FakeGameData.CAMPHOR_PLANK, 1, FakeGameData.ADAMANTITE_NAILS, 16);
+		tick();
+		g = plugin.gatherState().gather;
+		assertEquals("the nails are out: nothing left to take", 0, g.row(FakeGameData.ADAMANTITE_NAILS).take());
+		assertTrue(g.row(FakeGameData.ADAMANTITE_NAILS).ok());
+		assertTrue("four planks carried", g.row(FakeGameData.CAMPHOR_PLANK).ok());
+		assertEquals("the bars are still in the bank", 8, g.row(FakeGameData.ADAMANTITE_BAR).take());
+	}
+
+	@Test
+	public void theCheckEndsByItselfWhenThePartIsBuilt()
+	{
+		state(GameState.LOGGED_IN);
+		final PanelModel m = tick();
+		final Part cannon = cannon(m);
+		toggle(cannonKey(m));
+		assertNotNull(plugin.gatherState());
+
+		final int spotRow = Rows.ints(game.field(SailingBoat.Row.SAILING_BOAT_SLOOP, SailingBoat.COL_HOTSPOT, 3))[9];
+		varbit(BoatVarbits.HOTSPOT[0][9], indexOf(Rows.ints(game.field(spotRow, SailingBoatHotspot.COL_OPTION, 0)), cannon.row) + 1);
+		assertNull("built: the button goes out", tick().gather);
+		assertNull(plugin.gatherState());
+	}
+
+	@Test
+	public void anUpgradesKeyNamesThePartSoTheNextTierIsNotLitByItself()
+	{
+		state(GameState.LOGGED_IN);
+		final PanelModel.BoatView sloop = boat(tick(), Boat.SLOOP);
+		for (Upgrade u : sloop.upgrades)
+		{
+			if (u.target != null)
+			{
+				assertTrue(PanelModel.key(sloop.boat, u).endsWith(":" + u.target.row));
+			}
+		}
+	}
+
+	@Test
+	public void theBankShowsOnlyTheMaterialsOncePerOpening()
+	{
+		state(GameState.LOGGED_IN);
+		toggle(cannonKey(tick()));
+		tick();
+		Mockito.verify(bankTags, Mockito.never()).openBankTag(anyString(), anyInt());
+
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		final ArgumentCaptor<BankTag> tag = ArgumentCaptor.forClass(BankTag.class);
+		Mockito.verify(tagManager).registerTag(eq("adamant cannon materials"), tag.capture());
+		Mockito.verify(bankTags).openBankTag("adamant cannon materials", BankTagsService.OPTION_NO_LAYOUT);
+		assertTrue(tag.getValue().contains(FakeGameData.ADAMANTITE_NAILS));
+		assertTrue("a noted plank is the plank", tag.getValue().contains(FakeGameData.CAMPHOR_PLANK_NOTED));
+		assertFalse(tag.getValue().contains(FakeGameData.SWAMP_TAR));
+
+		tick();
+		tick();
+		Mockito.verify(bankTags, Mockito.times(1)).openBankTag(anyString(), anyInt());
+
+		bankWindow = null;
+		tick();
+		bankWindow = Mockito.mock(Widget.class);
+		tick();
+		Mockito.verify(bankTags, Mockito.times(2)).openBankTag(anyString(), anyInt());
+	}
+
+	@Test
+	public void puttingTheButtonOutGivesTheBankBack()
+	{
+		state(GameState.LOGGED_IN);
+		final String key = cannonKey(tick());
+		toggle(key);
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		Mockito.when(bankTags.getActiveTag()).thenReturn("adamant cannon materials");
+		toggle(key);
+		Mockito.verify(bankTags).closeBankTag();
+		Mockito.verify(tagManager).unregisterTag("adamant cannon materials");
+	}
+
+	@Test
+	public void aBankTabThePlayerOpenedIsLeftAlone()
+	{
+		state(GameState.LOGGED_IN);
+		final String key = cannonKey(tick());
+		toggle(key);
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		Mockito.when(bankTags.getActiveTag()).thenReturn("the player's own tab");
+		toggle(key);
+		Mockito.verify(bankTags, Mockito.never()).closeBankTag();
+		Mockito.verify(tagManager).unregisterTag("adamant cannon materials");
+	}
+
+	@Test
+	public void withTheSettingOffTheBankIsNotFiltered()
+	{
+		filterBank = false;
+		state(GameState.LOGGED_IN);
+		toggle(cannonKey(tick()));
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		Mockito.verify(bankTags, Mockito.never()).openBankTag(anyString(), anyInt());
+		Mockito.verify(tagManager, Mockito.never()).registerTag(anyString(), any());
+		assertEquals("the numbers still work", 16, plugin.gatherState().gather.row(FakeGameData.ADAMANTITE_NAILS).take());
+	}
+
+	@Test
+	public void theCheckStaysOnForAsLongAsTheButtonIsLit()
+	{
+		// Changed 2026-12-04 at the user's request: nothing flashes or fades; lit means live, bank open or closed.
+		state(GameState.LOGGED_IN);
+		final String key = cannonKey(tick());
+		toggle(key);
+		for (int i = 0; i < 20; i++)
+		{
+			tick();
+		}
+		assertNotNull("bank closed, twelve seconds on: still live", plugin.gatherState());
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		assertNotNull(plugin.gatherState());
+		bankWindow = null;
+		tick();
+		assertNotNull("the bank closed again: still live", plugin.gatherState());
+		assertEquals(key, plugin.lastModel().gather.key);
+	}
+
+	@Test
+	public void theBankIsKnownOpenFromItsWindowOpeningAndClosing()
+	{
+		state(GameState.LOGGED_IN);
+		toggle(cannonKey(tick()));
+		assertFalse(plugin.bankOpen());
+		final WidgetLoaded opened = new WidgetLoaded();
+		opened.setGroupId(InterfaceID.BANKMAIN);
+		plugin.onWidgetLoaded(opened);
+		assertTrue("the window's own state is not asked", plugin.bankOpen());
+		tick();
+		Mockito.verify(bankTags).openBankTag("adamant cannon materials", BankTagsService.OPTION_NO_LAYOUT);
+
+		plugin.onWidgetClosed(new WidgetClosed(InterfaceID.BANKMAIN, 0, true));
+		assertFalse(plugin.bankOpen());
+
+		final WidgetLoaded other = new WidgetLoaded();
+		other.setGroupId(InterfaceID.INVENTORY);
+		plugin.onWidgetLoaded(other);
+		assertFalse("another window is not the bank", plugin.bankOpen());
+	}
+
+	@Test
+	public void loggingOutPutsTheButtonOutAndGivesTheBankBack()
+	{
+		state(GameState.LOGGED_IN);
+		toggle(cannonKey(tick()));
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		Mockito.when(bankTags.getActiveTag()).thenReturn("adamant cannon materials");
+		state(GameState.LOGIN_SCREEN);
+		assertNull(plugin.gatherState());
+		Mockito.verify(bankTags).closeBankTag();
+		Mockito.verify(tagManager).unregisterTag("adamant cannon materials");
+		state(GameState.LOGGED_IN);
+		assertNull("not lit after logging back in", tick().gather);
+	}
+
+	@Test
+	public void aClickWhileLoggedOutDoesNothing()
+	{
+		state(GameState.LOGGED_IN);
+		final String key = cannonKey(tick());
+		state(GameState.LOGIN_SCREEN);
+		toggle(key);
+		assertNull(plugin.gatherState());
+	}
+
+	@Test
+	public void shuttingDownTakesTheOverlaysAndTheTagAway()
+	{
+		state(GameState.LOGGED_IN);
+		toggle(cannonKey(tick()));
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		Mockito.verify(overlays, Mockito.times(2)).add(any(Overlay.class));
+		plugin.shutDown();
+		Mockito.verify(overlays, Mockito.times(2)).remove(any(Overlay.class));
+		Mockito.verify(tagManager).unregisterTag("adamant cannon materials");
+		assertNull(plugin.gatherState());
 	}
 }

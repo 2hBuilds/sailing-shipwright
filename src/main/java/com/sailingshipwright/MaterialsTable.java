@@ -63,6 +63,118 @@ final class MaterialsTable
 		return top + height + 3;
 	}
 
+	/**
+	 * The table while the part's box button is lit: what you CARRY against what the part needs (unnoted inventory
+	 * only), where the rest is (a note, the bank, nowhere), the inventory slots the build takes, and one line saying
+	 * what to do. Returns the y under it.
+	 */
+	static int paintCarry(Ink ink, PanelModel model, Gather g, Part part, int x, int top, int w)
+	{
+		final int tagRight = x + w;
+		final int carryRight = tagRight - 40;
+		final int needRight = carryRight - 27;
+		int y = top + 3;
+		ink.line(Ink.RULE, Ink.THIN, x, y, x + w, y);
+		y += 2;
+		if (!model.materials.holdings().bankSeen)
+		{
+			y = ink.paragraph("bank not seen yet - open your bank once", Ink.ui(7.5f, false, 0.3f), Ink.ORANGE, x, y, w, 10);
+		}
+		final Font head = Ink.ui(7f, false, 0.7f);
+		final int hb = ink.baseline(head, y, 9);
+		// The full heading where it fits; the short one on a narrow card.
+		final int headRoom = needRight - 24 - x;
+		ink.text(Ink.width(ink.g, head, "INVENTORY CHECK") <= headRoom ? "INVENTORY CHECK" : "CHECK", head, Ink.AMBER, x, hb);
+		ink.textRight("NEED", head, Ink.LABEL, needRight, hb);
+		ink.textRight("CARRY", head, Ink.AMBER, carryRight + 2, hb);
+		y += 10;
+		final Font name = Ink.ui(8.8f, false, 0f);
+		final Font q = Ink.mono(9.5f, false);
+		final Font h = Ink.mono(9.5f, true);
+		final Font tagFont = Ink.ui(7f, false, 0f);
+		for (Gather.Row row : g.rows)
+		{
+			final Rectangle r = new Rectangle(x - 3, y, w + 6, Math.round(ROW));
+			ink.rowHighlight(r);
+			final int b = ink.baseline(name, y, ROW);
+			final boolean noted = !row.ok() && row.unnote() > 0;
+			if (noted)
+			{
+				ink.text("N", Ink.mono(8f, true), Ink.AMBER, x, b);
+			}
+			else
+			{
+				ink.status(row.status(), x, b);
+			}
+			ink.fitText(row.name.toLowerCase(Locale.ROOT), name, row.ok() ? Ink.ROW_TEXT : Ink.SUMMARY, x + 9, b, needRight - x - 9 - 26);
+			ink.textRight(Materials.amount(row.need), q, Ink.SOFT, needRight, b);
+			ink.textRight(Materials.amount(row.carried), h, noted ? Ink.AMBER : Ink.statusColour(row.status()), carryRight, b);
+			final String tag = row.tag();
+			if (!tag.isEmpty())
+			{
+				final Font sized = ink.shrink(tag, tagFont, 37);
+				ink.textRight(tag, sized, tag.startsWith("-") ? Ink.RED_DEEP : noted ? Ink.AMBER : Ink.LABEL, tagRight, b);
+			}
+			y += Math.round(ROW);
+			// A click opens the row in place, as in the plain table: the picture (with its hover card), bank and inventory.
+			final String rowKey = part.name + ":" + row.itemId;
+			if (rowKey.equals(ink.expanded))
+			{
+				y = opened(ink, model, model.materials.line(row.itemId, row.need), part.name, x + 9, y, tagRight - x - 9);
+			}
+			final List<String> wiki = new ArrayList<>();
+			if (model.wikiOnRightClick)
+			{
+				wiki.add(row.name);
+				wiki.add(part.name);
+			}
+			ink.region(r, () -> ink.toggle.accept(rowKey), wiki);
+		}
+		// The inventory slots the build takes: filled, still to fill, free.
+		y += 3;
+		final int needed = g.slotsNeeded();
+		final int filled = g.slotsFilled();
+		final Font slotFont = Ink.ui(7f, false, 0.5f);
+		final int sb = ink.baseline(slotFont, y, 9);
+		final int sx = ink.text("SLOTS ", slotFont, Ink.LABEL, x, sb);
+		ink.text(needed + " of " + Holdings.INVENTORY_SLOTS, Ink.mono(8f, true), g.slotsShort() > 0 ? Ink.RED_DEEP : Ink.SOFT, sx, sb);
+		if (g.slotsShort() > 0)
+		{
+			ink.textRight("free " + g.slotsShort() + " more", Ink.ui(7f, false, 0.2f), Ink.RED_DEEP, tagRight, sb);
+		}
+		y += 10;
+		final int cell = Math.max(3, w / Holdings.INVENTORY_SLOTS);
+		for (int i = 0; i < Holdings.INVENTORY_SLOTS; i++)
+		{
+			final int cx = x + i * cell;
+			if (i < filled)
+			{
+				ink.fill(Ink.GREEN, cx, y, cell - 1, 5);
+			}
+			else if (i < needed)
+			{
+				ink.box(Ink.ORANGE, Ink.THIN, cx, y, cell - 2, 4);
+			}
+			else
+			{
+				ink.fill(Ink.BAR_GROUND, cx, y, cell - 1, 5);
+			}
+		}
+		y += 8;
+		if (part.table == PartTable.FACILITY)
+		{
+			y = ink.paragraph("a facility also needs a saw and a hammer", Ink.ui(7.5f, false, 0.2f), Ink.MUTED, x, y, w, 10);
+		}
+		final int carried = g.carriedCount();
+		final Materials.Status s = g.ready() ? Materials.Status.ALL : carried > 0 ? Materials.Status.SOME : Materials.Status.NONE;
+		final Font pill = Ink.mono(8f, true);
+		final int pb = ink.baseline(pill, y, 11);
+		final int pw = ink.chip(carried + "/" + g.rows.size(), pill, Ink.statusColour(s), Ink.AMBER_INK, x, pb, 3, 11);
+		final int after = ink.paragraph(g.errand(), Ink.ui(8f, false, 0f), g.ready() ? Ink.GREEN : Ink.SUMMARY, x + pw + 4, y,
+			w - pw - 4, 11);
+		return Math.max(after, y + 11) + 1;
+	}
+
 	/** Draws the table from {@code top}; returns the y under it. {@code partName} is the part the materials are for. */
 	static int paint(Ink ink, PanelModel model, List<Part.Need> needs, int times, boolean schematic, String partName,
 		int x, int top, int w)

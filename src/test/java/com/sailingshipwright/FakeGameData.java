@@ -65,6 +65,8 @@ final class FakeGameData implements GameData
 	static final int WIND_MOTE = 37;
 	/** The noted camphor plank (T17). */
 	static final int CAMPHOR_PLANK_NOTED = 108;
+	/** The noted lead bar (the inventory check). */
+	static final int LEAD_BAR_NOTED = 104;
 
 	private static final Map<Integer, String> NAMES = new HashMap<>();
 
@@ -81,7 +83,7 @@ final class FakeGameData implements GameData
 			IRONWOOD_PLANK, "Ironwood plank", HEART_OF_ITHELL, "Heart of Ithell", CHARCOAL, "Charcoal", TINDERBOX, "Tinderbox",
 			RELICYMS_BALM, "Relicym's balm(4)", AIR_RUNE, "Air rune", ADAMANT_KEEL_PARTS, "Adamant keel parts",
 			CAMPHOR_HULL_PARTS, "Camphor hull parts", RUNE_NAILS, "Rune nails", RUNITE_BAR, "Runite bar", WIND_MOTE, "Wind mote",
-			CAMPHOR_PLANK_NOTED, "Camphor plank"};
+			CAMPHOR_PLANK_NOTED, "Camphor plank", LEAD_BAR_NOTED, "Lead bar"};
 		for (int i = 0; i < n.length; i += 2)
 		{
 			NAMES.put((Integer) n[i], (String) n[i + 1]);
@@ -147,6 +149,22 @@ final class FakeGameData implements GameData
 	}
 
 	@Override
+	public boolean noted(int itemId)
+	{
+		return itemId == CAMPHOR_PLANK_NOTED || itemId == LEAD_BAR_NOTED;
+	}
+
+	@Override
+	public boolean stackable(int itemId)
+	{
+		// Nails, swamp tar, runes and bait stack; hull parts, keel parts, canvas, planks and bars do not (OSRS Wiki
+		// item pages, researched 2026-12-04). A note stacks.
+		return noted(itemId) || itemId == ADAMANTITE_NAILS || itemId == MITHRIL_NAILS || itemId == STEEL_NAILS
+			|| itemId == IRON_NAILS || itemId == RUNE_NAILS || itemId == SWAMP_TAR || itemId == WATER_RUNE
+			|| itemId == LAW_RUNE || itemId == AIR_RUNE || itemId == FISHING_BAIT;
+	}
+
+	@Override
 	public java.awt.Image itemImage(int itemId)
 	{
 		// A stand-in picture for the off-client renders: a small grey-blue bundle, the client draws the real one.
@@ -165,7 +183,7 @@ final class FakeGameData implements GameData
 	@Override
 	public int canonical(int itemId)
 	{
-		return itemId == CAMPHOR_PLANK_NOTED ? CAMPHOR_PLANK : itemId;
+		return itemId == CAMPHOR_PLANK_NOTED ? CAMPHOR_PLANK : itemId == LEAD_BAR_NOTED ? LEAD_BAR : itemId;
 	}
 
 	// ---- builders

@@ -55,7 +55,6 @@ final class Ink
 	static final Color ORANGE = new Color(0xff, 0x9f, 0x43);
 	static final Color RED = new Color(0xff, 0x8f, 0x80);
 	static final Color RED_DEEP = new Color(0xff, 0x7b, 0x6b);
-	static final Color LOCKED_EFFECT = new Color(0xff, 0xc9, 0xc0);
 	static final Color NAVY_INK = new Color(0x10, 0x32, 0x5a);
 	static final Color RULE = new Color(0x3d, 0x6d, 0x9f);
 	static final Color RULE_DARK = new Color(0x2f, 0x5f, 0x92);
@@ -134,15 +133,27 @@ final class Ink
 		final List<String> wiki;
 		/** The hover card, only on an item's picture; null elsewhere. */
 		final HoverCard.Content card;
+		/** What the region says once the mouse has rested on it a moment (a button with no words); else null. */
+		final HoverCard.Content tip;
 
-		Region(Rectangle bounds, Runnable click, List<String> wiki, HoverCard.Content card)
+		Region(Rectangle bounds, Runnable click, List<String> wiki, HoverCard.Content card, HoverCard.Content tip)
 		{
 			this.bounds = bounds;
 			this.click = click;
 			this.wiki = wiki;
 			this.card = card;
+			this.tip = tip;
 		}
 	}
+
+	/**
+	 * The lit box button's key, or null; and how a click on a box button reaches the plugin (the key to light, or to
+	 * put out when it is the lit one; null puts out whatever is lit).
+	 */
+	String gatherKey;
+	java.util.function.Consumer<String> gatherClick = k ->
+	{
+	};
 
 	/** The open material row ("part name:item id"), or null; and how a click toggles one. */
 	String expanded;
@@ -485,12 +496,18 @@ final class Ink
 	/** Adds a region. */
 	void region(Rectangle r, Runnable click, List<String> wiki)
 	{
-		regions.add(new Region(r, click, wiki, null));
+		regions.add(new Region(r, click, wiki, null, null));
+	}
+
+	/** Adds a clickable region that says {@code tip} once the mouse has rested on it. */
+	void button(Rectangle r, Runnable click, HoverCard.Content tip)
+	{
+		regions.add(new Region(r, click, java.util.Collections.emptyList(), null, tip));
 	}
 
 	/** Adds a region that shows {@code card} while the mouse is on it. */
 	void region(Rectangle r, List<String> wiki, HoverCard.Content card)
 	{
-		regions.add(new Region(r, null, wiki, card));
+		regions.add(new Region(r, null, wiki, card, null));
 	}
 }

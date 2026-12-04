@@ -60,18 +60,97 @@ final class PanelModel
 	final boolean wikiOnRightClick;
 	/** Each material's picture, fetched on the client thread. */
 	private final Map<Integer, java.awt.Image> pictures;
+	/** What the box button is lit for; null when it is not lit. */
+	final GatherTarget gather;
+
+	/** The upgrade or free-spot option the inventory check is on. */
+	static final class GatherTarget
+	{
+		final String key;
+		final Part part;
+		/** How many of the part the upgrade builds (both hooks: 2). */
+		final int times;
+
+		GatherTarget(String key, Part part, int times)
+		{
+			this.key = key;
+			this.part = part;
+			this.times = times;
+		}
+	}
+
+	/** The key of an upgrade's box button: the boat's slot and the upgrade's tag. */
+	static String key(Boat boat, Upgrade u)
+	{
+		return boat.slot + "|U:" + u.tag + ":" + (u.target == null ? 0 : u.target.row);
+	}
+
+	/** The key of a free-spot option's box button: the boat's slot, the hotspot and the option's row. */
+	static String key(Boat boat, int hotspotIndex, Part option)
+	{
+		return boat.slot + "|O:" + hotspotIndex + ":" + option.row;
+	}
+
+	/** Finds what {@code key} names among {@code views}; null when it is no longer there (built, or the boat gone). */
+	/**
+	 * Whether the lit box button's key belongs to the card selected on {@code boat}: an upgrade ("U:A") or a free
+	 * spot ("S:6", any of its options). The check is only ever for the part in front of the player.
+	 */
+	static boolean onCard(String key, Boat boat, String selected)
+	{
+		if (selected.startsWith("U:"))
+		{
+			return key.startsWith(boat.slot + "|U:" + selected.substring(2) + ":");
+		}
+		if (selected.startsWith("S:"))
+		{
+			return key.startsWith(boat.slot + "|O:" + selected.substring(2) + ":");
+		}
+		return false;
+	}
+
+	private static GatherTarget target(List<BoatView> views, String key)
+	{
+		if (key == null)
+		{
+			return null;
+		}
+		for (BoatView v : views)
+		{
+			for (Upgrade u : v.upgrades)
+			{
+				if (u.target != null && key.equals(key(v.boat, u)))
+				{
+					return new GatherTarget(key, u.target, u.count());
+				}
+			}
+			for (Map.Entry<Integer, List<HotspotAdvisor.Option>> e : v.freeOptions.entrySet())
+			{
+				for (HotspotAdvisor.Option o : e.getValue())
+				{
+					if (key.equals(key(v.boat, e.getKey(), o.part)))
+					{
+						return new GatherTarget(key, o.part, 1);
+					}
+				}
+			}
+		}
+		return null;
+	}
 
 	PanelModel(boolean loggedIn, Levels levels, int owned, List<BoatView> boats, int defaultIndex, Materials materials,
 		boolean showLocked, boolean materialsInRows, boolean wikiOnRightClick)
 	{
 		this(loggedIn, levels, owned, boats, defaultIndex, materials, showLocked, materialsInRows, wikiOnRightClick,
-			Collections.emptyMap());
+			Collections.emptyMap(), null);
 	}
 
 	PanelModel(boolean loggedIn, Levels levels, int owned, List<BoatView> boats, int defaultIndex, Materials materials,
-		boolean showLocked, boolean materialsInRows, boolean wikiOnRightClick, Map<Integer, java.awt.Image> pictures)
+		boolean showLocked, boolean materialsInRows, boolean wikiOnRightClick, Map<Integer, java.awt.Image> pictures,
+		String gatherKey)
 	{
 		this.pictures = pictures;
+		this.gather = target(boats, gatherKey);
 		this.loggedIn = loggedIn;
 		this.levels = levels;
 		this.owned = owned;
@@ -89,14 +168,18 @@ final class PanelModel
 		return pictures.get(itemId);
 	}
 
-	/** Builds the model. Client thread when {@code game} is live. */
+	/**
+	 * Builds the model, the box button lit for {@code gatherKey} (null: not lit). Client thread when {@code game} is
+	 * live.
+	 */
 	static PanelModel build(GameData game, PartCatalog catalog, Levels levels, Holdings holdings,
-		SailingShipwrightConfig config)
+		SailingShipwrightConfig config, String gatherKey)
 	{
 		final FleetReader.Fleet fleet = FleetReader.read(game, catalog);
 		final List<BoatView> views = new ArrayList<>();
 		final Map<Integer, String> names = new HashMap<>();
 		final Map<Integer, java.awt.Image> pictures = new HashMap<>();
+		final Map<Integer, Boolean> stackable = new HashMap<>();
 		int defaultIndex = -1;
 		final int lastBoarded = game.varbit(VarbitID.SAILING_LAST_PERSONAL_BOAT_BOARDED);
 		int lastIndex = 0;
@@ -108,10 +191,9 @@ final class PanelModel
 				final List<Upgrade> kept = new ArrayList<>();
 				for (Upgrade u : upgrades)
 				{
-					if (u.state != Upgrade.State.LOCKED)
-					{
-						kept.add(u);
-					}
+					// With the setting off a close tier reads as plain MAX (the part stays; its "2 to go" goes).
+					kept.add(u.state != Upgrade.State.LOCKED ? u : new Upgrade(u.tag, u.title, u.slot, u.hotspots, u.current,
+						null, u.target, Upgrade.State.MAX, java.util.Collections.emptyList()));
 				}
 				upgrades = kept;
 			}
@@ -127,14 +209,14 @@ final class PanelModel
 			{
 				for (Part p : new Part[]{u.current, u.target, u.next})
 				{
-					nameAll(game, names, pictures, p);
+					nameAll(game, names, pictures, stackable, p);
 				}
 			}
 			for (List<HotspotAdvisor.Option> list : free.values())
 			{
 				for (HotspotAdvisor.Option o : list)
 				{
-					nameAll(game, names, pictures, o.part);
+					nameAll(game, names, pictures, stackable, o.part);
 				}
 			}
 			Stats totals = boat.totals();
@@ -151,11 +233,12 @@ final class PanelModel
 		}
 		final Holdings h = new Holdings(holdings, config.countInventory());
 		return new PanelModel(true, levels, fleet.owned(), views, defaultIndex >= 0 ? defaultIndex : lastIndex,
-			new Materials(h, id -> names.getOrDefault(id, "Item " + id)), config.showLocked(), config.materialsInRows(),
-			config.wikiOnRightClick(), pictures);
+			new Materials(h, id -> names.getOrDefault(id, "Item " + id), id -> stackable.getOrDefault(id, false)),
+			config.showLocked(), config.materialsInRows(), config.wikiOnRightClick(), pictures, gatherKey);
 	}
 
-	private static void nameAll(GameData game, Map<Integer, String> names, Map<Integer, java.awt.Image> pictures, Part p)
+	private static void nameAll(GameData game, Map<Integer, String> names, Map<Integer, java.awt.Image> pictures,
+		Map<Integer, Boolean> stackable, Part p)
 	{
 		if (p == null)
 		{
@@ -164,6 +247,7 @@ final class PanelModel
 		for (Part.Need n : p.materials)
 		{
 			names.computeIfAbsent(n.itemId, game::itemName);
+			stackable.computeIfAbsent(n.itemId, game::stackable);
 			if (!pictures.containsKey(n.itemId))
 			{
 				final java.awt.Image image = game.itemImage(n.itemId);

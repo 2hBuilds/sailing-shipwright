@@ -23,6 +23,12 @@ interface GameData
 	/** The item a noted or placeholder id stands for. */
 	int canonical(int itemId);
 
+	/** Whether the item is a bank note. */
+	boolean noted(int itemId);
+
+	/** Whether the item stacks in the inventory (nails, tar, runes; a note too). */
+	boolean stackable(int itemId);
+
 	/** The item's picture (it may fill in later), or null. */
 	java.awt.Image itemImage(int itemId);
 }

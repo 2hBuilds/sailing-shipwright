@@ -68,6 +68,32 @@ final class ClientGameData implements GameData
 	}
 
 	@Override
+	public boolean noted(int itemId)
+	{
+		try
+		{
+			return itemManager.getItemComposition(itemId).getNote() != -1;
+		}
+		catch (RuntimeException e)
+		{
+			return false;
+		}
+	}
+
+	@Override
+	public boolean stackable(int itemId)
+	{
+		try
+		{
+			return itemManager.getItemComposition(itemId).isStackable();
+		}
+		catch (RuntimeException e)
+		{
+			return false;
+		}
+	}
+
+	@Override
 	public java.awt.Image itemImage(int itemId)
 	{
 		try

@@ -58,6 +58,31 @@ opened your bank once, materials count your inventory only and the card says so.
 **Short for all** adds up every ready upgrade's materials on the boat and lists what you are still short, so a
 material two upgrades share is counted for both.
 
+## Inventory check
+
+Every card with materials has a small box icon at its top right. Rest the mouse on it to see what it does. Click it
+to check your inventory against that part's materials; click it again to turn the check off. It also turns off when
+the part is built, when you select another part, hotspot or boat, and when you log out. One check is on at a time.
+
+**In the panel** the card's table changes to NEED and CARRY: what the part needs against what is in your inventory
+as real items. Beside each material is where the rest is - `bank 400`, `noted`, or how many you are short. A strip
+shows how many of your 28 inventory slots the build takes (a stackable material takes one), and one line says what
+to do: "At the bank: un-note 5 lead bar, take 180 adamantite nails + 20 swamp tar." A facility also needs a saw and
+a hammer. Click a material to open it in place, as in the plain table.
+
+**At the bank** your bank shows only that part's materials, through RuneLite's own Bank Tags plugin (it has to be
+on; a setting turns the filter off), and each one carries the number still to take out. The bank is filtered once
+each time you open it, so a tab you click afterwards stays yours.
+
+**On your items** a material you carry in full is outlined green, one still short orange, and a noted one amber with
+an N: the check counts real items only, so un-note it at a bank. When the build needs more room than you have free,
+the things that are not part of it are outlined red (never a saw or a hammer).
+
+**The Missing box** lists every material you are not carrying in full, how many, and where they are: "in bank", "not
+in bank", "bank has 400, 80 short", "un-note 5 + 1 in bank". Nothing missing reads "All good". It sits left of your
+inventory, bank open or closed. Hold Alt (RuneLite's key for moving overlays) to drag it; Alt with a right-click
+puts it back.
+
 ## Right-click: Open in wiki
 
 Right-click any name - a boat type, part, facility, callout, hotspot option or material - for "Open in wiki". On a
@@ -74,6 +99,8 @@ In RuneLite's settings for the plugin, and in the panel's own settings menu (the
 - **Hide quest boats** (on): boats lent to you by a quest are not shown.
 - **Right-click: Open in wiki** (on).
 - **Text size** (125%): makes all of the panel's text bigger or smaller together, from 75% to 150%.
+- **Show only the materials in the bank** (on): with a card's box icon lit, your bank shows only that part's
+  materials. Needs RuneLite's Bank Tags plugin on.
 
 ## Privacy
 
