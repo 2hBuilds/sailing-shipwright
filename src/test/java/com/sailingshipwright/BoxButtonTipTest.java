@@ -103,7 +103,7 @@ public class BoxButtonTipTest
 	{
 		for (Ink.Region r : view.regions())
 		{
-			if (r.tip != null)
+			if (r.tip != null && r.tip.title.startsWith("Inventory check"))
 			{
 				return r;
 			}

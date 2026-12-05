@@ -155,6 +155,15 @@ final class Ink
 	{
 	};
 
+	/** How a click on a stat reaches the view (its list is pinned or closed). */
+	java.util.function.Consumer<Stats.Kind> pickStat = k ->
+	{
+	};
+	/** How a click on a row of a stat's list reaches the view: the part's tag and the tier's row to open. */
+	java.util.function.BiConsumer<String, Integer> openTier = (tag, row) ->
+	{
+	};
+
 	/** How a click on a tier of the ladder reaches the view: the card's tag and the tier's row. */
 	java.util.function.BiConsumer<String, Integer> pickTier = (tag, row) ->
 	{

@@ -37,6 +37,8 @@ final class ShipwrightView extends JComponent
 	/** The selection per boat slot: "U:&lt;tag&gt;" for an upgrade, "S:&lt;index&gt;" for a hotspot. */
 	private final Map<Integer, String> selection = new HashMap<>();
 	private final Map<String, Integer> heights = new HashMap<>();
+	/** The stat whose "what raises it next" list is pinned open under the stats block; null: none. */
+	private Stats.Kind pinnedStat;
 	/** The tier picked on a card's ladder, by boat slot and card tag ("1|A" -> the tier's row); none: the proposed tier. */
 	private final Map<String, Integer> picked = new HashMap<>();
 	private List<Ink.Region> regions = Collections.emptyList();
@@ -174,6 +176,7 @@ final class ShipwrightView extends JComponent
 	{
 		boatIndex = index;
 		picked.clear();
+		pinnedStat = null;
 		dropStrayCheck();
 		relayout();
 	}
@@ -205,6 +208,20 @@ final class ShipwrightView extends JComponent
 		final Upgrade u = BoatDrawing.find(view, tag);
 		final Integer row = picked.get(view.boat.slot + "|" + tag);
 		return u == null || row == null ? u : Ladder.ahead(u, row, model.levels);
+	}
+
+	/** A click on a stat: its list is pinned open under the stats, or closed when it is the open one. */
+	private void pinStat(Stats.Kind kind)
+	{
+		pinnedStat = kind == pinnedStat ? null : kind;
+		relayout();
+	}
+
+	/** A click on a row of a stat's list: that part's card opens, showing that tier. */
+	private void openTier(String tag, int row)
+	{
+		select("U:" + tag);
+		pickTier(tag, row);
 	}
 
 	/** A click on a tier of the shown boat's card: that tier is shown; the proposed tier puts the card back. */
@@ -323,6 +340,8 @@ final class ShipwrightView extends JComponent
 			ink.gatherKey = model.gather == null ? null : model.gather.key;
 			ink.gatherClick = gatherClick;
 			ink.pickTier = this::pickTier;
+			ink.pickStat = this::pinStat;
+			ink.openTier = this::openTier;
 			final int h = render(ink);
 			regions = ink.regions;
 			return Math.round(h * zoom);
@@ -361,6 +380,8 @@ final class ShipwrightView extends JComponent
 			ink.gatherKey = model.gather == null ? null : model.gather.key;
 			ink.gatherClick = gatherClick;
 			ink.pickTier = this::pickTier;
+			ink.pickStat = this::pinStat;
+			ink.openTier = this::openTier;
 			final int h = Math.round(render(ink) * zoom);
 			regions = ink.regions;
 			final Ink.Region r = hovered == null ? null : at(new Point(hovered.x + 1, hovered.y + 1));
@@ -623,6 +644,40 @@ final class ShipwrightView extends JComponent
 	}
 
 	/** The title block (CSS .tb): the boat's stats now; amber "now→after" for what the selected part changes. */
+	/**
+	 * A stat's list pinned under the stats: one row per way up - the part and tier, how much, and "ready" or the
+	 * level. A click on a row opens that part's card on that tier. Returns the y under it.
+	 */
+	private int statList(Ink ink, String name, List<StatPaths.Step> steps, int x, int top, int w)
+	{
+		int y = top + 1;
+		final Font head = Ink.ui(7f, false, 0.5f);
+		final int hb = ink.baseline(head, y, 10);
+		final int hx = ink.text(name.toUpperCase(Locale.ROOT), head, Ink.AMBER, x, hb);
+		ink.fitText(steps.isEmpty() ? "  nothing raises it further" : "  what raises it next", Ink.ui(7f, false, 0.2f), Ink.LABEL,
+			hx, hb, x + w - hx);
+		y += 11;
+		final Font what = Ink.ui(8f, false, 0f);
+		final Font amount = Ink.mono(8f, true);
+		final Font when = Ink.ui(7f, false, 0f);
+		for (StatPaths.Step s : steps)
+		{
+			final Rectangle r = new Rectangle(x - 2, y, w + 4, 11);
+			ink.rowHighlight(r);
+			final int b = ink.baseline(what, y, 11);
+			final int whenLeft = x + w - ink.textWidth(when, s.when);
+			ink.text(s.when, when, s.ready ? Ink.GREEN : Ink.RED_DEEP, whenLeft, b);
+			final int amountLeft = whenLeft - 5 - ink.textWidth(amount, s.amount);
+			ink.text(s.amount, ink.shrink(s.amount, amount, 70), Ink.AMBER, Math.max(x + 40, amountLeft), b);
+			ink.fitText(s.what(), what, Ink.ROW_TEXT, x, b, Math.max(30, amountLeft - x - 4));
+			final String tag = s.upgrade.tag;
+			final int row = s.tier.row;
+			ink.region(r, () -> ink.openTier.accept(tag, row), PartCard.wiki(model, s.tier.name));
+			y += 11;
+		}
+		return y + 2;
+	}
+
 	private int particulars(Ink ink, PanelModel.BoatView view, String selected, int w, int top)
 	{
 		final Stats now = view.totals;
@@ -677,6 +732,12 @@ final class ShipwrightView extends JComponent
 			{"RAPIDS", StatDelta.rapids(now.get(Stats.Kind.RAPIDS)), StatDelta.rapids(after.get(Stats.Kind.RAPIDS)), "w"},
 			{"STORMS", StatDelta.storm(now.get(Stats.Kind.STORM)), StatDelta.storm(after.get(Stats.Kind.STORM)), "w"},
 		};
+		// The stat of each cell (and the second one the speed cell names), for "what raises it next".
+		final Stats.Kind[] kinds = {Stats.Kind.HP, Stats.Kind.BASE_SPEED, Stats.Kind.ACCELERATION, Stats.Kind.BOOST,
+			Stats.Kind.ARMOUR, Stats.Kind.CARGO, Stats.Kind.RAPIDS, Stats.Kind.STORM};
+		final String[] names = {"Hitpoints", "Base speed", "Acceleration", "Wind boost", "Armour", "Cargo", "Rapids", "Storms"};
+		List<StatPaths.Step> pinned = null;
+		String pinnedName = "";
 		final Font label = Ink.ui(6.5f, false, 0f);
 		for (int i = 0; i < cells.length; i++)
 		{
@@ -684,7 +745,36 @@ final class ShipwrightView extends JComponent
 			final int cx = x + cols[c];
 			final int cw = (c == n - 1 ? w - 5 - x : cols[c + 1]) - cols[c] - 3;
 			final int ry = y + (i / n) * 21;
-			ink.fitText(cells[i][0], label, Ink.MUTED, cx, ink.baseline(label, ry, 10), cw);
+			final Stats.Kind kind = kinds[i];
+			final List<StatPaths.Step> steps = StatPaths.steps(view, kind, kind == Stats.Kind.BASE_SPEED ? Stats.Kind.SPEED_CAP : null,
+				model.levels);
+			final boolean canRise = StatPaths.readyNow(steps);
+			final Rectangle cell = new Rectangle(cx - 2, ry, cw + 3, 21);
+			if (kind == pinnedStat)
+			{
+				pinned = steps;
+				pinnedName = names[i];
+				ink.box(Ink.AMBER, Ink.THIN, cell.x, cell.y, cell.width - 1, cell.height - 1);
+			}
+			else
+			{
+				ink.rowHighlight(cell);
+			}
+			// A green arrow after the name: something you can build now raises this stat.
+			// The name is set a little smaller, not cut short, where the arrow needs its room.
+			Font named = label;
+			for (float size = 6f; canRise && size >= 5f && ink.textWidth(named, cells[i][0]) > cw - 7; size -= 0.5f)
+			{
+				named = Ink.ui(size, false, 0f);
+			}
+			final int lx = ink.fitText(cells[i][0], named, Ink.MUTED, cx, ink.baseline(label, ry, 10), cw - (canRise ? 7 : 0));
+			if (canRise && ink.paint)
+			{
+				ink.g.setColor(Ink.GREEN);
+				ink.g.fillPolygon(new int[]{lx + 1, lx + 4, lx + 7}, new int[]{ry + 8, ry + 3, ry + 8}, 3);
+			}
+			// A click pins the list; no hover card here (the user's word, 2026-12-05: the click does the job).
+			ink.region(cell, () -> ink.pickStat.accept(kind), Collections.emptyList());
 			final Font value = cells[i][3].equals("w") ? Ink.ui(8.5f, true, 0f) : Ink.mono(9.5f, true);
 			final Font up = cells[i][3].equals("w") ? Ink.ui(8.5f, true, 0f) : Ink.mono(8.5f, true);
 			final int vb = ink.baseline(value, ry + 10, 10);
@@ -696,6 +786,10 @@ final class ShipwrightView extends JComponent
 			}
 		}
 		y += 21 * ((cells.length + n - 1) / n);
+		if (pinned != null)
+		{
+			y = statList(ink, pinnedName, pinned, x, y, w - 2 * x);
+		}
 		final Font im = Ink.ui(7.5f, false, 0f);
 		final List<Object[]> runs = new ArrayList<>();
 		final Object[][] immunities = {

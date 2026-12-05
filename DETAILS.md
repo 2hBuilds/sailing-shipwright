@@ -23,6 +23,12 @@ much every hit is reduced), cargo slots, rapids and storm resistance, and the fo
 tangled kelp, icy seas) with a tick or a cross. When a part is selected, every stat it would change reads
 **now → after** in amber. For the boat you are on, the game's own side-panel figures are used.
 
+A green arrow after a stat's name means something you can build now would raise it. Click a stat to pin a short
+list under the stats: for each part, the best tier you can build that raises it, then the first tier a level away
+that raises it further, each with how much ("+60", "+25%") and "ready" or the level ("lvl 81", or "lvl C75" when
+Construction is the one you are short on). Click a row to open that part's card on that tier; click the stat again
+to close the list. The four waters and things you could build in a free hotspot are not in these lists.
+
 ## The drawing
 
 A side view over a top-down plan of the boat type. Callouts: **A** hull, **B** mast and sails, **C** keel (a raft has
