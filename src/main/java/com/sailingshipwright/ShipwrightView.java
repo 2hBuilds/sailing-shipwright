@@ -37,6 +37,8 @@ final class ShipwrightView extends JComponent
 	/** The selection per boat slot: "U:&lt;tag&gt;" for an upgrade, "S:&lt;index&gt;" for a hotspot. */
 	private final Map<Integer, String> selection = new HashMap<>();
 	private final Map<String, Integer> heights = new HashMap<>();
+	/** The tier picked on a card's ladder, by boat slot and card tag ("1|A" -> the tier's row); none: the proposed tier. */
+	private final Map<String, Integer> picked = new HashMap<>();
 	private List<Ink.Region> regions = Collections.emptyList();
 	private Rectangle hovered;
 	private Point mouse;
@@ -171,6 +173,7 @@ final class ShipwrightView extends JComponent
 	void selectBoat(int index)
 	{
 		boatIndex = index;
+		picked.clear();
 		dropStrayCheck();
 		relayout();
 	}
@@ -186,10 +189,48 @@ final class ShipwrightView extends JComponent
 			return;
 		}
 		final PanelModel.BoatView view = model.boats.get(Math.max(0, Math.min(boatIndex, model.boats.size() - 1)));
-		if (!PanelModel.onCard(model.gather.key, view.boat, selectedKey(view)))
+		final String selected = selectedKey(view);
+		final Upgrade shown = selected.startsWith("U:") ? shown(view, selected.substring(2)) : null;
+		// On another card, or on this card for another tier than the one it shows now.
+		if (!PanelModel.onCard(model.gather.key, view.boat, selected)
+			|| (shown != null && !model.gather.key.equals(PanelModel.key(view.boat, shown))))
 		{
 			gatherClick.accept(null);
 		}
+	}
+
+	/** The upgrade of a card as it is shown: the proposed one, or looked at for the tier picked on its ladder. */
+	private Upgrade shown(PanelModel.BoatView view, String tag)
+	{
+		final Upgrade u = BoatDrawing.find(view, tag);
+		final Integer row = picked.get(view.boat.slot + "|" + tag);
+		return u == null || row == null ? u : Ladder.ahead(u, row, model.levels);
+	}
+
+	/** A click on a tier of the shown boat's card: that tier is shown; the proposed tier puts the card back. */
+	private void pickTier(String tag, int row)
+	{
+		if (model.boats.isEmpty())
+		{
+			return;
+		}
+		final PanelModel.BoatView view = model.boats.get(Math.max(0, Math.min(boatIndex, model.boats.size() - 1)));
+		final Upgrade u = BoatDrawing.find(view, tag);
+		if (u == null)
+		{
+			return;
+		}
+		final String key = view.boat.slot + "|" + tag;
+		if (u.target != null && u.target.row == row)
+		{
+			picked.remove(key);
+		}
+		else
+		{
+			picked.put(key, row);
+		}
+		dropStrayCheck();
+		relayout();
 	}
 
 	/** Selects a callout, part row or hotspot of the shown boat ("U:A", "S:6"). */
@@ -197,6 +238,10 @@ final class ShipwrightView extends JComponent
 	{
 		if (boatIndex >= 0)
 		{
+			if (!key.equals(selection.get(model.boats.get(boatIndex).boat.slot)))
+			{
+				picked.clear();
+			}
 			selection.put(model.boats.get(boatIndex).boat.slot, key);
 			dropStrayCheck();
 			relayout();
@@ -277,6 +322,7 @@ final class ShipwrightView extends JComponent
 			ink.toggle = this::toggleMaterial;
 			ink.gatherKey = model.gather == null ? null : model.gather.key;
 			ink.gatherClick = gatherClick;
+			ink.pickTier = this::pickTier;
 			final int h = render(ink);
 			regions = ink.regions;
 			return Math.round(h * zoom);
@@ -314,6 +360,7 @@ final class ShipwrightView extends JComponent
 			ink.toggle = this::toggleMaterial;
 			ink.gatherKey = model.gather == null ? null : model.gather.key;
 			ink.gatherClick = gatherClick;
+			ink.pickTier = this::pickTier;
 			final int h = Math.round(render(ink) * zoom);
 			regions = ink.regions;
 			final Ink.Region r = hovered == null ? null : at(new Point(hovered.x + 1, hovered.y + 1));
@@ -381,7 +428,7 @@ final class ShipwrightView extends JComponent
 		y += 11;
 
 		// The selected card.
-		final Upgrade selectedUpgrade = selected.startsWith("U:") ? BoatDrawing.find(view, selected.substring(2)) : null;
+		final Upgrade selectedUpgrade = selected.startsWith("U:") ? shown(view, selected.substring(2)) : null;
 		if (selectedUpgrade != null)
 		{
 			y = PartCard.paint(ink, model, view.boat, selectedUpgrade, 0, y, w);
@@ -397,7 +444,7 @@ final class ShipwrightView extends JComponent
 		final List<Upgrade> idle = new ArrayList<>();
 		for (Upgrade u : view.upgrades)
 		{
-			if (u == selectedUpgrade)
+			if (selectedUpgrade != null && u.tag.equals(selectedUpgrade.tag))
 			{
 				continue;
 			}
@@ -584,7 +631,7 @@ final class ShipwrightView extends JComponent
 		boolean nextTier = false;
 		if (selected.startsWith("U:"))
 		{
-			final Upgrade u = BoatDrawing.find(view, selected.substring(2));
+			final Upgrade u = shown(view, selected.substring(2));
 			nextTier = u != null && u.state == Upgrade.State.LOCKED;
 			if (u != null && u.target != null)
 			{

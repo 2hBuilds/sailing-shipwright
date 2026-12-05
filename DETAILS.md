@@ -37,8 +37,18 @@ For a part or built facility: its current tier and the best tier you can build n
 Sailing and Construction requirements, the game's description of it, and one row per stat it changes - before,
 after in large amber, and the change (+25%, x2, +60, +3t). Effects without a number in the game's tables are said
 in words ("higher salvage success chance (rate not published)", "Summon Boat spell"). A keel lists the sea
-creatures it newly blocks completely. A bigger hull's higher recovery fee is shown as a cost. Then the tier after
-it and its level, and the materials.
+creatures it newly blocks completely. A bigger hull's higher recovery fee is shown as a cost. Then the tier
+ladder and the materials.
+
+**The tier ladder** is a row of dots, one for every tier of the part in the game's order: a small dot for a tier
+behind you, a big dot marked "built" for the one on the boat, a green ring marked "ready" for one your levels allow,
+and a grey ring with the level that unlocks it for a locked one (the Sailing level, or "C" and the Construction
+level when Construction is the one you are short on). An amber ring marks the tier the card is showing. Click any
+tier above the built one and the card shows that tier instead - its levels, its stats compared with what is built,
+its materials - tagged LOOKING AHEAD when you cannot build it yet; one more line says what it adds over the tier in
+between ("over mahogany: HP +30"). Click the proposed tier, or select another part, to put the card back. Rest the
+mouse on a tier for its card: its level, what it changes and its materials. The inventory check's box icon works
+for a tier you are looking ahead at, so you can gather for it early.
 
 A part already at the best tier for your levels shows MAX and the next tier. One whose next tier is up to five
 levels away shows locked, with "Sailing 72, 2 to go" (or Construction).

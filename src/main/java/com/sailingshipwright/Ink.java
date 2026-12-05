@@ -155,6 +155,11 @@ final class Ink
 	{
 	};
 
+	/** How a click on a tier of the ladder reaches the view: the card's tag and the tier's row. */
+	java.util.function.BiConsumer<String, Integer> pickTier = (tag, row) ->
+	{
+	};
+
 	/** The open material row ("part name:item id"), or null; and how a click toggles one. */
 	String expanded;
 	java.util.function.Consumer<String> toggle = k ->
@@ -502,7 +507,13 @@ final class Ink
 	/** Adds a clickable region that says {@code tip} once the mouse has rested on it. */
 	void button(Rectangle r, Runnable click, HoverCard.Content tip)
 	{
-		regions.add(new Region(r, click, java.util.Collections.emptyList(), null, tip));
+		button(r, click, java.util.Collections.emptyList(), tip);
+	}
+
+	/** The same, with the wiki pages a right-click offers. */
+	void button(Rectangle r, Runnable click, List<String> wiki, HoverCard.Content tip)
+	{
+		regions.add(new Region(r, click, wiki, null, tip));
 	}
 
 	/** Adds a region that shows {@code card} while the mouse is on it. */

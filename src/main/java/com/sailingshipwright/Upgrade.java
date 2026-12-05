@@ -35,10 +35,19 @@ final class Upgrade
 	final State state;
 	/** current -> target (READY, LOCKED), else empty. */
 	final List<StatDelta.Change> changes;
+	/** Every tier of this part, in the game's order (the ladder); {@code current} and {@code target} are among them. */
+	final List<Part> tiers;
+	/**
+	 * true when {@code target} is a tier the player picked on the ladder, not the one the plugin proposes
+	 * ({@link Ladder#ahead}): the card then compares the built tier with it.
+	 */
+	final boolean ahead;
 
 	Upgrade(String tag, String title, Slot slot, List<Integer> hotspots, Part current, Part target, Part next,
-		State state, List<StatDelta.Change> changes)
+		State state, List<StatDelta.Change> changes, List<Part> tiers, boolean ahead)
 	{
+		this.tiers = Collections.unmodifiableList(tiers);
+		this.ahead = ahead;
 		this.tag = tag;
 		this.title = title;
 		this.slot = slot;

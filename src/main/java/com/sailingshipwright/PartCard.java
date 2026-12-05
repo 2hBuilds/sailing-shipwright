@@ -46,8 +46,8 @@ final class PartCard
 		}
 		else if (u.state == Upgrade.State.LOCKED)
 		{
-			right = u.target.sailing + "/" + u.target.construction;
-			rightColour = Ink.LABEL;
+			right = u.target.sailing + "/" + u.target.construction + (u.ahead ? " ✗" : "");
+			rightColour = u.ahead ? Ink.RED : Ink.LABEL;
 		}
 		// The box button takes the top-right corner; the levels sit one step left of it.
 		final String key = u.target == null || u.target.materials.isEmpty() ? null : PanelModel.key(boat, u);
@@ -76,7 +76,7 @@ final class PartCard
 		{
 			tx = ink.text(" ▸ ", tierFont, Ink.MUTED, tx, tb);
 			final int ts = tx;
-			tx = ink.text(target, Ink.ui(8.5f, true, 0.4f), u.state == Upgrade.State.LOCKED ? Ink.LABEL : Ink.AMBER, tx, tb);
+			tx = ink.text(target, Ink.ui(8.5f, true, 0.4f), u.state == Upgrade.State.LOCKED && !u.ahead ? Ink.LABEL : Ink.AMBER, tx, tb);
 			ink.region(new Rectangle(ts, y, tx - ts, 15), null, wiki(model, u.target.name));
 		}
 		y += 16;
@@ -91,7 +91,12 @@ final class PartCard
 			y = ink.paragraph("on hotspot " + spots(u.hotspots) + (u.isCargo() ? ", inside the hull" : ""),
 				Ink.ui(7.5f, false, 0.3f), Ink.MUTED, x, y, iw, 10);
 		}
-		if (u.state == Upgrade.State.LOCKED)
+		if (u.state == Upgrade.State.LOCKED && u.ahead)
+		{
+			// A tier picked on the ladder that the levels do not allow yet.
+			y = ink.paragraph("needs " + u.lockText(model.levels), Ink.ui(8.5f, true, 0.3f), Ink.LABEL, x, y, iw, 12);
+		}
+		else if (u.state == Upgrade.State.LOCKED)
 		{
 			// Nothing to build yet: the best for your levels is built; the next tier is close. Blue, as MAX is.
 			y = ink.paragraph("the best you can build at Sailing " + model.levels.sailing + " · next "
@@ -100,12 +105,14 @@ final class PartCard
 
 		if (u.state == Upgrade.State.READY || u.state == Upgrade.State.LOCKED)
 		{
-			y = changes(ink, u.changes, u.target, x, y, iw, u.state == Upgrade.State.LOCKED ? Ink.LABEL : Ink.AMBER);
-			if (u.state == Upgrade.State.READY && u.next != null)
+			y = changes(ink, u.changes, u.target, x, y, iw, u.state == Upgrade.State.LOCKED && !u.ahead ? Ink.LABEL : Ink.AMBER);
+			// The step over the tier in between, when the shown tier is two or more above the built one.
+			final String step = stepLine(u);
+			if (!step.isEmpty())
 			{
-				y = ink.paragraph("NEXT " + u.next.tier() + " @ Sailing " + u.next.sailing + ": "
-					+ Wording.summary(StatDelta.between(u.target, u.next), u.next), Ink.ui(7.5f, false, 0.3f), Ink.MUTED, x, y + 1, iw, 11);
+				y = ink.paragraph(step, Ink.ui(7.5f, false, 0.3f), Ink.MUTED, x, y + 1, iw, 11);
 			}
+			y = ladder(ink, model, u, x, y, iw);
 			y = key != null && key.equals(ink.gatherKey)
 				? MaterialsTable.paintCarry(ink, model, check, u.target, x, y, iw)
 				: MaterialsTable.paint(ink, model, u.target.materials, u.count(), Schematics.needed(u.target),
@@ -116,13 +123,15 @@ final class PartCard
 			y = ink.paragraph("the best you can build at Sailing " + model.levels.sailing, Ink.ui(9f, false, 0f), Ink.PLAIN, x, y, iw, 11.5f);
 			y = ink.paragraph("next " + u.next.tier() + " @ Sailing " + u.next.sailing + ": "
 				+ Wording.summary(StatDelta.between(u.current, u.next), u.next), Ink.ui(7.5f, false, 0.3f), Ink.MUTED, x, y + 1, iw, 11);
+			y = ladder(ink, model, u, x, y, iw);
 		}
 		else
 		{
 			y = ink.paragraph("the top tier - nothing above it", Ink.ui(9f, false, 0f), Ink.PLAIN, x, y, iw, 11.5f);
+			y = ladder(ink, model, u, x, y, iw);
 		}
 		y += 4;
-		frame(ink, x0, top, w, y - top, "card");
+		frame(ink, x0, top, w, y - top, "card", u.ahead && u.state == Upgrade.State.LOCKED);
 		return y;
 	}
 
@@ -294,7 +303,137 @@ final class PartCard
 	}
 
 	/** The amber frame, the pointer up to the drawing and the SELECTED tag. */
+	/**
+	 * What the shown tier adds over the tier just under it, in one line - "over mahogany: HP +30" - when that tier is
+	 * itself above the built one; "" when the shown tier is the very next one. The rows above compare with what is
+	 * built; this answers "build the tier in between now, or wait?".
+	 */
+	static String stepLine(Upgrade u)
+	{
+		final Part before = Ladder.before(u);
+		return before == null ? "" : "over " + before.tier() + ": " + Wording.summary(StatDelta.between(before, u.target), u.target);
+	}
+
+	/**
+	 * The tier ladder (the user's pick, 2026-12-05): a dot for every tier of the part - small for the ones behind
+	 * you, big for the built one, a green ring for one you can build, a grey ring with its level for a locked one -
+	 * and an amber ring round the tier the card is showing. A click on a tier above the built one shows that tier in
+	 * the card; resting the mouse on it shows its card. Nothing is drawn for a part with one tier.
+	 */
+	static int ladder(Ink ink, PanelModel model, Upgrade u, int x, int top, int w)
+	{
+		final List<Ladder.Rung> rungs = Ladder.rungs(u, model.levels);
+		if (rungs.isEmpty())
+		{
+			return top;
+		}
+		final int y = top + 8;
+		final int first = x + 12;
+		final int last = x + w - 12;
+		final float step = (last - first) / (float) (rungs.size() - 1);
+		ink.line(Ink.RULE, Ink.THIN, first, y, last, y);
+		final Font nameFont = Ink.ui(6.5f, false, 0f);
+		final Font underFont = Ink.mono(6.5f, true);
+		for (int i = 0; i < rungs.size(); i++)
+		{
+			final Ladder.Rung r = rungs.get(i);
+			final int cx = Math.round(first + i * step);
+			final Color colour = r.shown ? Ink.AMBER : r.kind == Ladder.Kind.BUILT ? Ink.LABEL
+				: r.kind == Ladder.Kind.READY ? Ink.GREEN : Ink.LINE_DIM;
+			if (ink.paint)
+			{
+				ink.g.setStroke(new BasicStroke(1f));
+				if (r.kind == Ladder.Kind.BUILT)
+				{
+					ink.g.setColor(Ink.LABEL);
+					ink.g.fillOval(cx - 4, y - 4, 9, 9);
+				}
+				else if (r.kind == Ladder.Kind.PAST)
+				{
+					ink.g.setColor(Ink.LINE_DIM);
+					ink.g.fillOval(cx - 2, y - 2, 5, 5);
+				}
+				else
+				{
+					ink.g.setColor(Ink.CARD);
+					ink.g.fillOval(cx - 3, y - 3, 7, 7);
+					ink.g.setColor(r.kind == Ladder.Kind.READY ? Ink.GREEN : Ink.LINE_DIM);
+					ink.g.drawOval(cx - 3, y - 3, 6, 6);
+				}
+				if (r.shown)
+				{
+					ink.g.setColor(Ink.AMBER);
+					ink.g.setStroke(new BasicStroke(1.5f));
+					ink.g.drawOval(cx - 6, y - 6, 12, 12);
+				}
+			}
+			final String tier = r.shown ? r.part.tier().toUpperCase(Locale.ROOT) : r.part.tier();
+			ink.textCentre(shorten(ink, tier, nameFont, Math.round(step) - 2), nameFont, colour, cx, y + 15);
+			if (!r.under.isEmpty())
+			{
+				ink.textCentre(r.under, r.kind == Ladder.Kind.LOCKED ? underFont : nameFont,
+					r.kind == Ladder.Kind.LOCKED ? Ink.RED_DEEP : colour, cx, y + 23);
+			}
+			if (r.kind == Ladder.Kind.READY || r.kind == Ladder.Kind.LOCKED)
+			{
+				final int row = r.part.row;
+				ink.button(new Rectangle(Math.round(cx - step / 2), top, Math.round(step), 32),
+					() -> ink.pickTier.accept(u.tag, row), wiki(model, r.part.name), tierCard(model, u, r));
+			}
+		}
+		return top + 34;
+	}
+
+	/** {@code s}, cut to its first letters and a full stop when it is wider than {@code max}. */
+	private static String shorten(Ink ink, String s, Font f, int max)
+	{
+		String t = s;
+		while (t.length() > 3 && ink.textWidth(f, t) > max)
+		{
+			t = s.substring(0, t.length() - 2) + ".";
+		}
+		return t;
+	}
+
+	/** What a tier of the ladder says when the mouse rests on it: its level, what it changes, its materials. */
+	static HoverCard.Content tierCard(PanelModel model, Upgrade u, Ladder.Rung r)
+	{
+		final List<Object[]> rows = new java.util.ArrayList<>();
+		final StringBuilder words = new StringBuilder();
+		for (StatDelta.Change c : StatDelta.between(u.current, r.part))
+		{
+			if (c.isNumber())
+			{
+				rows.add(new Object[]{sentenceCase(c.label), c.before + " > " + c.after, c.worse ? HoverCard.RED : HoverCard.GREEN});
+			}
+			else
+			{
+				words.append(words.length() == 0 ? "" : "; ").append(c.words);
+			}
+		}
+		for (Materials.Line l : model.materials.lines(r.part.materials, u.count()))
+		{
+			rows.add(new Object[]{l.name, Materials.amount(l.have) + " / " + Materials.amount(l.need),
+				l.status() == Materials.Status.ALL ? HoverCard.GREEN : l.status() == Materials.Status.SOME ? HoverCard.ORANGE
+					: HoverCard.RED});
+		}
+		final String lock = Upgrade.lockText(r.part, model.levels);
+		return new HoverCard.Content(r.part.name, null, lock.isEmpty() ? "Ready to build" : "Needs " + lock, rows,
+			words.toString(), r.shown ? "" : "Click to compare");
+	}
+
+	private static String sentenceCase(String label)
+	{
+		return label.isEmpty() ? label : label.substring(0, 1) + label.substring(1).toLowerCase(Locale.ROOT);
+	}
+
 	private static void frame(Ink ink, int x, int y, int w, int h, String key)
+	{
+		frame(ink, x, y, w, h, key, false);
+	}
+
+	/** The frame; {@code ahead} swaps the SELECTED tag for LOOKING AHEAD, in blue. */
+	private static void frame(Ink ink, int x, int y, int w, int h, String key, boolean ahead)
 	{
 		ink.measured(key, h);
 		if (ink.paint)
@@ -308,9 +447,10 @@ final class PartCard
 			ink.g.fillPolygon(new Polygon(new int[]{x + 16, x + 20, x + 24}, new int[]{y + 1, y - 3, y + 1}, 3));
 		}
 		final Font f = Ink.ui(6.5f, false, 0.8f);
-		final int sw = ink.textWidth(f, "SELECTED") + 4;
-		ink.fill(Ink.AMBER, x + w - sw, y - 10, sw, 9);
-		ink.text("SELECTED", f, Ink.AMBER_INK, x + w - sw + 2, y - 3);
+		final String word = ahead ? "LOOKING AHEAD" : "SELECTED";
+		final int sw = ink.textWidth(f, word) + 4;
+		ink.fill(ahead ? Ink.LABEL : Ink.AMBER, x + w - sw, y - 10, sw, 9);
+		ink.text(word, f, Ink.AMBER_INK, x + w - sw + 2, y - 3);
 	}
 
 	static String spots(List<Integer> indexes)

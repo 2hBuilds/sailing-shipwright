@@ -13,6 +13,7 @@
 - **Every boat you own, from login.** No boarding needed. Each boat is a tab with where it is and how many upgrades are ready.
 - **A drawing of your boat.** Click a part (hull, mast and sails, keel, helm, cargo hold) or a numbered hotspot to open it below.
 - **The game's own numbers.** Read from the game's tables, so a rebalance shows up without an update.
+- **Every tier on a ladder.** Each card shows all the tiers of its part: built, ready, or the level that unlocks it. Click a later tier to compare it with what you have; rest the mouse on one for its card.
 - **Free hotspots.** What fits in each empty spot, the best you can build of each kind, and the levels you still need.
 
 ## Quick guide

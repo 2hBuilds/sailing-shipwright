@@ -82,7 +82,13 @@ final class PanelModel
 	/** The key of an upgrade's box button: the boat's slot and the upgrade's tag. */
 	static String key(Boat boat, Upgrade u)
 	{
-		return boat.slot + "|U:" + u.tag + ":" + (u.target == null ? 0 : u.target.row);
+		return key(boat, u.tag, u.target);
+	}
+
+	/** The key of an upgrade card's box button for one tier of its part (null: no tier). */
+	static String key(Boat boat, String tag, Part tier)
+	{
+		return boat.slot + "|U:" + tag + ":" + (tier == null ? 0 : tier.row);
 	}
 
 	/** The key of a free-spot option's box button: the boat's slot, the hotspot and the option's row. */
@@ -122,6 +128,15 @@ final class PanelModel
 				if (u.target != null && key.equals(key(v.boat, u)))
 				{
 					return new GatherTarget(key, u.target, u.count());
+				}
+				// A tier picked on the ladder, further up than the proposed one: its materials can be gathered ahead.
+				for (int i = (u.current == null ? -1 : u.tiers.indexOf(u.current)) + 1; i < u.tiers.size(); i++)
+				{
+					final Part tier = u.tiers.get(i);
+					if (!tier.materials.isEmpty() && key.equals(key(v.boat, u.tag, tier)))
+					{
+						return new GatherTarget(key, tier, u.count());
+					}
 				}
 			}
 			for (Map.Entry<Integer, List<HotspotAdvisor.Option>> e : v.freeOptions.entrySet())
@@ -193,7 +208,7 @@ final class PanelModel
 				{
 					// With the setting off a close tier reads as plain MAX (the part stays; its "2 to go" goes).
 					kept.add(u.state != Upgrade.State.LOCKED ? u : new Upgrade(u.tag, u.title, u.slot, u.hotspots, u.current,
-						null, u.target, Upgrade.State.MAX, java.util.Collections.emptyList()));
+						null, u.target, Upgrade.State.MAX, java.util.Collections.emptyList(), u.tiers, false));
 				}
 				upgrades = kept;
 			}
@@ -208,6 +223,11 @@ final class PanelModel
 			for (Upgrade u : upgrades)
 			{
 				for (Part p : new Part[]{u.current, u.target, u.next})
+				{
+					nameAll(game, names, pictures, stackable, p);
+				}
+				// Every tier of the ladder: a tier picked on it shows its materials too.
+				for (Part p : u.tiers)
 				{
 					nameAll(game, names, pictures, stackable, p);
 				}
