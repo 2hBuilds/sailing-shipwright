@@ -104,14 +104,18 @@ public class SailingShipwrightPlugin extends Plugin
 	private Map<Integer, Integer> inventoryNoted = Collections.emptyMap();
 	private int freeSlots = Holdings.INVENTORY_SLOTS;
 	private Map<Integer, Integer> bank = Collections.emptyMap();
+	/**
+	 * The one name of the bank tab that shows a lit part's materials (lower case, as Bank Tags keeps its names). One
+	 * name for every part, so the plugin always knows its own tab and never takes another for it.
+	 */
+	static final String BANK_TAG = "sailing shipwright materials";
+
 	/** The lit box button's key ({@link PanelModel#key}); null when none is lit. */
 	private String gatherKey;
 	/** The bank's window is up, as its opening and closing said. */
 	private boolean bankWindowOpen;
 	/** The key the bank was last filtered for while it has been open; null once it closes. */
 	private String filteredFor;
-	/** The bank tag registered for the lit button; null when none. */
-	private String registeredTag;
 	/** What the overlays draw from; null when no button is lit. */
 	private volatile GatherState gatherState;
 	private boolean bankSeen;
@@ -140,6 +144,7 @@ public class SailingShipwrightPlugin extends Plugin
 		boxOverlay = new GatherBoxOverlay(client, () -> gatherState, this::bankOpen, itemManager::getImage);
 		overlayManager.add(itemsOverlay);
 		overlayManager.add(boxOverlay);
+		tagManager.registerTag(BANK_TAG, this::isMaterial);
 		navButton = NavigationButton.builder()
 			.tooltip("2h Sailing Shipwright")
 			.icon(NavIcon.create())
@@ -164,6 +169,7 @@ public class SailingShipwrightPlugin extends Plugin
 		overlayManager.remove(itemsOverlay);
 		overlayManager.remove(boxOverlay);
 		clientThread.invoke(this::clearLiveState);
+		tagManager.unregisterTag(BANK_TAG);
 	}
 
 	/** "Reset to default": every setting back to its default. */
@@ -338,6 +344,14 @@ public class SailingShipwrightPlugin extends Plugin
 		if (event.getGroupId() == InterfaceID.BANKMAIN)
 		{
 			bankWindowOpen = true;
+			// Once Bank Tags has set the bank up: a tab of ours left over from another session goes at once.
+			clientThread.invokeLater(() ->
+			{
+				if (gatherState == null)
+				{
+					closeOurTab();
+				}
+			});
 		}
 	}
 
@@ -366,36 +380,32 @@ public class SailingShipwrightPlugin extends Plugin
 
 	/**
 	 * Keeps the bank in step with the lit button: when the bank opens with a button lit (or one is lit while it is
-	 * open), the bank shows only that part's materials, through Bank Tags' own service; when the button goes out, the
-	 * bank goes back. It filters once per opening, so a bank tab the player clicks afterwards stays theirs.
+	 * open), the bank shows only that part's materials, through Bank Tags' own service; with no button lit our tab
+	 * is closed if it is the one showing. It filters once per opening, so a bank tab the player clicks afterwards
+	 * stays theirs.
 	 */
 	private void syncBankFilter()
 	{
 		final GatherState s = gatherState;
-		final boolean open = bankOpen();
-		if (!open)
-		{
-			filteredFor = null;
-		}
 		if (s == null || !config.filterBank())
 		{
-			dropBankFilter();
+			filteredFor = null;
+			closeOurTab();
 			return;
 		}
-		if (!open || s.key.equals(filteredFor))
+		if (!bankOpen())
+		{
+			filteredFor = null;
+			return;
+		}
+		if (s.key.equals(filteredFor))
 		{
 			return;
 		}
 		filteredFor = s.key;
 		try
 		{
-			if (registeredTag != null && !registeredTag.equals(s.tagName()))
-			{
-				tagManager.unregisterTag(registeredTag);
-			}
-			registeredTag = s.tagName();
-			tagManager.registerTag(registeredTag, this::isMaterial);
-			bankTagsService.openBankTag(registeredTag, BankTagsService.OPTION_NO_LAYOUT);
+			bankTagsService.openBankTag(BANK_TAG, BankTagsService.OPTION_NO_LAYOUT);
 		}
 		catch (RuntimeException e)
 		{
@@ -405,29 +415,25 @@ public class SailingShipwrightPlugin extends Plugin
 	}
 
 	/**
-	 * Takes our tag off the bank (when it is the one showing) and out of Bank Tags. Does nothing, and asks the game
-	 * nothing, when no tag is registered.
+	 * Closes our tab when it is the one the bank shows; any other tab (the player's, another plugin's) is never
+	 * touched. Bank Tags remembers the last tab and reopens it with the bank, so ours can come back with no button
+	 * lit - after the client was closed with a check on, say - and would show an empty bank: this runs whenever no
+	 * button is lit, on every bank opening and every tick, and puts that right. Bank Tags is asked first, and the
+	 * game only when the tab is ours; it closes only while the bank is open, which is what the call is for.
 	 */
-	private void dropBankFilter()
+	private void closeOurTab()
 	{
-		if (registeredTag == null)
-		{
-			return;
-		}
 		try
 		{
-			if (registeredTag.equals(bankTagsService.getActiveTag()))
+			if (BANK_TAG.equals(bankTagsService.getActiveTag()) && bankOpen())
 			{
 				bankTagsService.closeBankTag();
 			}
-			tagManager.unregisterTag(registeredTag);
 		}
 		catch (RuntimeException e)
 		{
 			log.debug("bank filter not removed", e);
 		}
-		registeredTag = null;
-		filteredFor = null;
 	}
 
 	/** Whether an item is one of the lit part's materials (the bank tag's test). */
@@ -476,8 +482,9 @@ public class SailingShipwrightPlugin extends Plugin
 		freeSlots = Holdings.INVENTORY_SLOTS;
 		gatherKey = null;
 		gatherState = null;
+		filteredFor = null;
+		closeOurTab();
 		bankWindowOpen = false;
-		dropBankFilter();
 		dirty = true;
 	}
 

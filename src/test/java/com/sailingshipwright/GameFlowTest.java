@@ -113,6 +113,11 @@ public class GameFlowTest
 			((Runnable) c.getArgument(0)).run();
 			return null;
 		}).when(clientThread).invoke(any(Runnable.class));
+		Mockito.doAnswer(c ->
+		{
+			((Runnable) c.getArgument(0)).run();
+			return null;
+		}).when(clientThread).invokeLater(any(Runnable.class));
 
 		final ClientToolbar toolbar = Mockito.mock(ClientToolbar.class);
 		plugin = new SailingShipwrightPlugin();
@@ -420,12 +425,11 @@ public class GameFlowTest
 		assertNotNull(plugin.gatherState());
 		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
 		tick();
-		Mockito.when(bankTags.getActiveTag()).thenReturn("adamant cannon materials");
+		Mockito.when(bankTags.getActiveTag()).thenReturn(SailingShipwrightPlugin.BANK_TAG);
 		toggle(null);
 		assertNull(plugin.gatherState());
 		assertNull(plugin.lastModel().gather);
-		Mockito.verify(bankTags).closeBankTag();
-		Mockito.verify(tagManager).unregisterTag("adamant cannon materials");
+		Mockito.verify(bankTags, Mockito.atLeastOnce()).closeBankTag();
 	}
 
 	@Test
@@ -537,8 +541,8 @@ public class GameFlowTest
 		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
 		tick();
 		final ArgumentCaptor<BankTag> tag = ArgumentCaptor.forClass(BankTag.class);
-		Mockito.verify(tagManager).registerTag(eq("adamant cannon materials"), tag.capture());
-		Mockito.verify(bankTags).openBankTag("adamant cannon materials", BankTagsService.OPTION_NO_LAYOUT);
+		Mockito.verify(tagManager).registerTag(eq(SailingShipwrightPlugin.BANK_TAG), tag.capture());
+		Mockito.verify(bankTags).openBankTag(SailingShipwrightPlugin.BANK_TAG, BankTagsService.OPTION_NO_LAYOUT);
 		assertTrue(tag.getValue().contains(FakeGameData.ADAMANTITE_NAILS));
 		assertTrue("a noted plank is the plank", tag.getValue().contains(FakeGameData.CAMPHOR_PLANK_NOTED));
 		assertFalse(tag.getValue().contains(FakeGameData.SWAMP_TAR));
@@ -554,6 +558,73 @@ public class GameFlowTest
 		Mockito.verify(bankTags, Mockito.times(2)).openBankTag(anyString(), anyInt());
 	}
 
+	// ---- The tab Bank Tags remembers (seen in game 2026-12-04: an empty bank titled with our tab on a fresh login).
+
+	@Test
+	public void aTabOfOursLeftFromAnotherSessionIsClosedWhenTheBankOpens()
+	{
+		// The client was closed with a check on: Bank Tags remembers our tab and reopens it with the bank.
+		Mockito.when(bankTags.getActiveTag()).thenReturn(SailingShipwrightPlugin.BANK_TAG);
+		state(GameState.LOGGED_IN);
+		tick();
+		tick();
+		Mockito.verify(bankTags, Mockito.never()).closeBankTag();
+
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		Mockito.verify(bankTags, Mockito.atLeastOnce()).closeBankTag();
+		Mockito.verify(bankTags, Mockito.never()).openBankTag(anyString(), anyInt());
+		assertNull("nothing was lit by it", plugin.gatherState());
+	}
+
+	@Test
+	public void theLeftoverTabGoesAsTheBankOpensWithoutWaitingForATick()
+	{
+		Mockito.when(bankTags.getActiveTag()).thenReturn(SailingShipwrightPlugin.BANK_TAG);
+		state(GameState.LOGGED_IN);
+		tick();
+		final WidgetLoaded opened = new WidgetLoaded();
+		opened.setGroupId(InterfaceID.BANKMAIN);
+		plugin.onWidgetLoaded(opened);
+		Mockito.verify(bankTags).closeBankTag();
+	}
+
+	@Test
+	public void anotherPluginsOrThePlayersTabIsNeverClosed()
+	{
+		Mockito.when(bankTags.getActiveTag()).thenReturn("a tab that is not ours");
+		state(GameState.LOGGED_IN);
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		final String key = cannonKey(plugin.lastModel());
+		toggle(key);
+		toggle(key);
+		tick();
+		bankWindow = null;
+		tick();
+		state(GameState.LOGIN_SCREEN);
+		plugin.shutDown();
+		Mockito.verify(bankTags, Mockito.never()).closeBankTag();
+	}
+
+	@Test
+	public void oneTabNameForEveryPartRegisteredOnce()
+	{
+		assertEquals("sailing shipwright materials", SailingShipwrightPlugin.BANK_TAG);
+		state(GameState.LOGGED_IN);
+		final PanelModel m = tick();
+		final String key = cannonKey(m);
+		toggle(key);
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		toggle(key);
+		toggle(key);
+		tick();
+		Mockito.verify(tagManager, Mockito.times(1)).registerTag(eq(SailingShipwrightPlugin.BANK_TAG), any());
+		Mockito.verify(tagManager, Mockito.never()).unregisterTag(anyString());
+		Mockito.verify(bankTags, Mockito.atLeastOnce()).openBankTag(SailingShipwrightPlugin.BANK_TAG, BankTagsService.OPTION_NO_LAYOUT);
+	}
+
 	@Test
 	public void puttingTheButtonOutGivesTheBankBack()
 	{
@@ -562,10 +633,9 @@ public class GameFlowTest
 		toggle(key);
 		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
 		tick();
-		Mockito.when(bankTags.getActiveTag()).thenReturn("adamant cannon materials");
+		Mockito.when(bankTags.getActiveTag()).thenReturn(SailingShipwrightPlugin.BANK_TAG);
 		toggle(key);
-		Mockito.verify(bankTags).closeBankTag();
-		Mockito.verify(tagManager).unregisterTag("adamant cannon materials");
+		Mockito.verify(bankTags, Mockito.atLeastOnce()).closeBankTag();
 	}
 
 	@Test
@@ -579,7 +649,6 @@ public class GameFlowTest
 		Mockito.when(bankTags.getActiveTag()).thenReturn("the player's own tab");
 		toggle(key);
 		Mockito.verify(bankTags, Mockito.never()).closeBankTag();
-		Mockito.verify(tagManager).unregisterTag("adamant cannon materials");
 	}
 
 	@Test
@@ -591,7 +660,6 @@ public class GameFlowTest
 		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
 		tick();
 		Mockito.verify(bankTags, Mockito.never()).openBankTag(anyString(), anyInt());
-		Mockito.verify(tagManager, Mockito.never()).registerTag(anyString(), any());
 		assertEquals("the numbers still work", 16, plugin.gatherState().gather.row(FakeGameData.ADAMANTITE_NAILS).take());
 	}
 
@@ -627,7 +695,7 @@ public class GameFlowTest
 		plugin.onWidgetLoaded(opened);
 		assertTrue("the window's own state is not asked", plugin.bankOpen());
 		tick();
-		Mockito.verify(bankTags).openBankTag("adamant cannon materials", BankTagsService.OPTION_NO_LAYOUT);
+		Mockito.verify(bankTags).openBankTag(SailingShipwrightPlugin.BANK_TAG, BankTagsService.OPTION_NO_LAYOUT);
 
 		plugin.onWidgetClosed(new WidgetClosed(InterfaceID.BANKMAIN, 0, true));
 		assertFalse(plugin.bankOpen());
@@ -645,11 +713,10 @@ public class GameFlowTest
 		toggle(cannonKey(tick()));
 		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
 		tick();
-		Mockito.when(bankTags.getActiveTag()).thenReturn("adamant cannon materials");
+		Mockito.when(bankTags.getActiveTag()).thenReturn(SailingShipwrightPlugin.BANK_TAG);
 		state(GameState.LOGIN_SCREEN);
 		assertNull(plugin.gatherState());
-		Mockito.verify(bankTags).closeBankTag();
-		Mockito.verify(tagManager).unregisterTag("adamant cannon materials");
+		Mockito.verify(bankTags, Mockito.atLeastOnce()).closeBankTag();
 		state(GameState.LOGGED_IN);
 		assertNull("not lit after logging back in", tick().gather);
 	}
@@ -674,7 +741,7 @@ public class GameFlowTest
 		Mockito.verify(overlays, Mockito.times(2)).add(any(Overlay.class));
 		plugin.shutDown();
 		Mockito.verify(overlays, Mockito.times(2)).remove(any(Overlay.class));
-		Mockito.verify(tagManager).unregisterTag("adamant cannon materials");
+		Mockito.verify(tagManager).unregisterTag(SailingShipwrightPlugin.BANK_TAG);
 		assertNull(plugin.gatherState());
 	}
 }
