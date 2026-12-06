@@ -9,26 +9,25 @@
 
 ## What it shows
 
-- **What each upgrade does.** Before and after, in plain words: base speed 2.0 → 2.5 (+25%), hull HP +60, each hit -4 → -6, cargo 120 → 160, storm-proof, the waters it opens and the sea creatures a keel newly blocks.
-- **Every boat you own, from login.** No boarding needed. Each boat is a tab with where it is and how many upgrades are ready.
-- **A drawing of your boat.** Click a part (hull, mast and sails, keel, helm, cargo hold) or a numbered hotspot to open it below.
+- **One page.** Your boats on top, the boat's drawing, its stats, then what to build next - from the boat as bought to level 99, with a "you are here" line at your level.
+- **Every boat you own, from login.** No boarding needed. Each boat is a tab with where it is and how many upgrades are available.
+- **Colours that mean one thing.** Green: an upgrade is available. Blue: the best for your level. Rest the mouse on a part of the drawing for the words.
+- **What each upgrade does.** In plain words: speed 1.5 → 2.0, hull HP +20, cargo 20 → 60, storm-proof, the waters it opens.
+- **What raises each stat.** A green arrow marks a stat you can raise now. Click it for what raises it.
 - **The game's own numbers.** Read from the game's tables, so a rebalance shows up without an update.
-- **What raises each stat.** A green arrow marks a stat something you can build now would raise. Click the stat for what raises it next, and click a row to open that part.
-- **Every tier on a ladder.** Each card shows all the tiers of its part: built, ready, or the level that unlocks it. Click a later tier to compare it with what you have; rest the mouse on one for its card.
-- **Free hotspots.** What fits in each empty spot, the best you can build of each kind, and the levels you still need.
 
 ## Quick guide
 
-1. **Open the panel.** Click the ship's-wheel button in the sidebar.
+1. **Open the panel.** Click the boat button in the sidebar.
 2. **Open your bank once.** The plugin remembers it, so materials count your bank from then on.
 3. **Pick a boat.** Click its tab.
-4. **Pick a part.** Click it on the drawing, or in the list under the card.
-5. **Read the card.** What changes, your levels, the next tier, and every material: green have it, orange some, red none.
-6. **Settings.** Click the settings icon at the top for the switches and the text size.
+4. **Read "What to build next".** Click a row to open it in place.
+5. **Click a part or a numbered spot** on the drawing to jump to it in the list.
+6. **Settings.** Click the settings icon at the top: text size up to 200%, the sidebar icon, and the switches.
 
 ## Good to know
 
-- **Locked upgrades** show when they are within five levels, with the level you need.
+- **The eye** on the boat's tab hides the drawings, so the list gets their room.
 - **Privacy.** Nothing is uploaded. The plugin reads the game and your bank on your computer only.
 - **Something wrong?** Tell us in the 2hBuilds Discord - the link is in the settings menu.
 
@@ -38,7 +37,7 @@
 
 <br>
 
-<img width="235" src="images/hub-1-drawing-and-card.png" alt="The panel: a boat's particulars, its drawing with numbered hotspots, and the hull upgrade's card">
+<img width="235" src="images/hub-1-drawing-and-card.png" alt="The panel: a raft's tab, its drawing, its stats and what to build next, from the boat as bought to level 99">
 
 </td>
 </tr>
@@ -51,12 +50,12 @@
 <tr>
 <td valign="top">
 
-## Materials
+## A row opened
 
-- **Need and have.** Every material of the selected upgrade, counted from your bank and your inventory.
-- **Click a material** to see your bank and inventory apart, and how many you are short.
-- **Hover its picture** for the item's card.
-- **Short for all.** Everything the ready upgrades still need together, so shared materials add up.
+- **Rest on a part** of the drawing for what it is: an upgrade available, or the best for your level.
+- **Click a row** in the list to open it in place: what it changes, who wants it, and what must be had first.
+- **Every tier** of the part as a row of dots, with a key: built now, upgrade available, needs a level.
+- **The materials** with have and need. Rest on one for the item's card.
 - **Right-click any name** to open it on the OSRS Wiki.
 
 </td>
@@ -65,7 +64,7 @@
 
 <br>
 
-<img width="235" src="images/hub-2-material-card.png" alt="A material opened in place, with the item's card over its picture">
+<img width="235" src="images/hub-2-material-card.png" alt="A part's tip on the drawing, and a row opened with its tiers, its materials and the right-click wiki menu">
 
 </td>
 </tr>
@@ -80,12 +79,12 @@
 
 ## Inventory check
 
-- **Click the box icon** at the top of a card to check your inventory against that part's materials.
+- **Click "check inventory"** in an opened row. It reads "checking inventory" while it is on.
 - **In the panel:** what you carry, where the rest is (your bank, a note, nowhere) and the inventory slots the build takes.
 - **At the bank:** your bank shows only that part's materials, each with the number to take out. This uses RuneLite's Bank Tags plugin; a setting turns it off.
 - **On your items:** green for carried, orange for still short, an N on a noted item to un-note.
-- **The Missing box** lists what you still need. Hold Alt to drag it; it stays where you put it.
-- **It turns off** when the part is built, when you pick another part, or when you click the icon again.
+- **The Missing box** lists what you still need. Hold Alt to drag it.
+- **It turns off** when you close the bank, when the part is built, or when you click it again.
 
 </td>
 <td width="28"></td>
@@ -93,7 +92,7 @@
 
 <br>
 
-<img width="235" src="images/hub-3-inventory-check.png" alt="The inventory check: a card's materials against what you carry, and the Missing box beside the inventory">
+<img width="235" src="images/hub-3-inventory-check.png" alt="The inventory check: an opened row's materials against what you carry, and the Missing box at the bank">
 
 </td>
 </tr>

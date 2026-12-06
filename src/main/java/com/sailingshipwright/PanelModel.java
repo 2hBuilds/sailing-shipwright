@@ -24,29 +24,48 @@ final class PanelModel
 		final Boat boat;
 		final Stats totals;
 		final List<Upgrade> upgrades;
-		final List<HotspotAdvisor.Group> freeGroups;
-		/** The options of each free hotspot, by hotspot index. */
-		final Map<Integer, List<HotspotAdvisor.Option>> freeOptions;
+		/** What fits each free hotspot, one row an option, by hotspot index. */
+		final Map<Integer, List<Recommend.Row>> spotRows;
+		/** The boat's whole road: what is built, what can be built now, what every later level brings. */
+		final Recommend.Road road;
 
-		BoatView(Boat boat, Stats totals, List<Upgrade> upgrades, List<HotspotAdvisor.Group> freeGroups,
-			Map<Integer, List<HotspotAdvisor.Option>> freeOptions)
+		BoatView(Boat boat, Stats totals, List<Upgrade> upgrades, Map<Integer, List<Recommend.Row>> spotRows,
+			Recommend.Road road)
 		{
+			this.road = road;
 			this.boat = boat;
 			this.totals = totals;
 			this.upgrades = Collections.unmodifiableList(upgrades);
-			this.freeGroups = Collections.unmodifiableList(freeGroups);
-			this.freeOptions = Collections.unmodifiableMap(freeOptions);
+			this.spotRows = Collections.unmodifiableMap(spotRows);
 		}
 
+		/** How many things can be built now: the road's "n ready", which the tabs count too. */
 		int readyCount()
 		{
-			return (int) upgrades.stream().filter(u -> u.state == Upgrade.State.READY).count();
+			return road.now.size();
+		}
+
+		/** The row that fits a free spot, by its id, or null. */
+		Recommend.Row spotRow(int hotspot, String id)
+		{
+			if (id == null)
+			{
+				return null;
+			}
+			for (Recommend.Row r : spotRows.getOrDefault(hotspot, Collections.emptyList()))
+			{
+				if (r.id().equals(id))
+				{
+					return r;
+				}
+			}
+			return null;
 		}
 	}
 
 	/** Null model: not logged in. */
 	static final PanelModel LOGGED_OUT = new PanelModel(false, new Levels(1, 1), 0, Collections.emptyList(), 0,
-		new Materials(Holdings.EMPTY, id -> ""), true, false, true);
+		new Materials(Holdings.EMPTY, id -> ""), true, true);
 
 	final boolean loggedIn;
 	final Levels levels;
@@ -56,7 +75,6 @@ final class PanelModel
 	final int defaultIndex;
 	final Materials materials;
 	final boolean showLocked;
-	final boolean materialsInRows;
 	final boolean wikiOnRightClick;
 	/** Each material's picture, fetched on the client thread. */
 	private final Map<Integer, java.awt.Image> pictures;
@@ -97,24 +115,6 @@ final class PanelModel
 		return boat.slot + "|O:" + hotspotIndex + ":" + option.row;
 	}
 
-	/** Finds what {@code key} names among {@code views}; null when it is no longer there (built, or the boat gone). */
-	/**
-	 * Whether the lit box button's key belongs to the card selected on {@code boat}: an upgrade ("U:A") or a free
-	 * spot ("S:6", any of its options). The check is only ever for the part in front of the player.
-	 */
-	static boolean onCard(String key, Boat boat, String selected)
-	{
-		if (selected.startsWith("U:"))
-		{
-			return key.startsWith(boat.slot + "|U:" + selected.substring(2) + ":");
-		}
-		if (selected.startsWith("S:"))
-		{
-			return key.startsWith(boat.slot + "|O:" + selected.substring(2) + ":");
-		}
-		return false;
-	}
-
 	private static GatherTarget target(List<BoatView> views, String key)
 	{
 		if (key == null)
@@ -139,14 +139,14 @@ final class PanelModel
 					}
 				}
 			}
-			for (Map.Entry<Integer, List<HotspotAdvisor.Option>> e : v.freeOptions.entrySet())
+			// What fits a free spot, and a facility that is not built yet, further off than the spots show.
+			final List<Recommend.Row> rows = new ArrayList<>(v.road.openable());
+			v.spotRows.values().forEach(rows::addAll);
+			for (Recommend.Row r : rows)
 			{
-				for (HotspotAdvisor.Option o : e.getValue())
+				if (key.equals(r.gatherKey))
 				{
-					if (key.equals(key(v.boat, e.getKey(), o.part)))
-					{
-						return new GatherTarget(key, o.part, 1);
-					}
+					return new GatherTarget(key, r.part, r.times);
 				}
 			}
 		}
@@ -154,14 +154,14 @@ final class PanelModel
 	}
 
 	PanelModel(boolean loggedIn, Levels levels, int owned, List<BoatView> boats, int defaultIndex, Materials materials,
-		boolean showLocked, boolean materialsInRows, boolean wikiOnRightClick)
+		boolean showLocked, boolean wikiOnRightClick)
 	{
-		this(loggedIn, levels, owned, boats, defaultIndex, materials, showLocked, materialsInRows, wikiOnRightClick,
+		this(loggedIn, levels, owned, boats, defaultIndex, materials, showLocked, wikiOnRightClick,
 			Collections.emptyMap(), null);
 	}
 
 	PanelModel(boolean loggedIn, Levels levels, int owned, List<BoatView> boats, int defaultIndex, Materials materials,
-		boolean showLocked, boolean materialsInRows, boolean wikiOnRightClick, Map<Integer, java.awt.Image> pictures,
+		boolean showLocked, boolean wikiOnRightClick, Map<Integer, java.awt.Image> pictures,
 		String gatherKey)
 	{
 		this.pictures = pictures;
@@ -173,11 +173,10 @@ final class PanelModel
 		this.defaultIndex = defaultIndex;
 		this.materials = materials;
 		this.showLocked = showLocked;
-		this.materialsInRows = materialsInRows;
 		this.wikiOnRightClick = wikiOnRightClick;
 	}
 
-	/** A material's picture, or null. */
+	/** A material's picture, or a part's own (the item the game's skill guide shows for it); null when not there. */
 	java.awt.Image picture(int itemId)
 	{
 		return pictures.get(itemId);
@@ -195,6 +194,7 @@ final class PanelModel
 		final Map<Integer, String> names = new HashMap<>();
 		final Map<Integer, java.awt.Image> pictures = new HashMap<>();
 		final Map<Integer, Boolean> stackable = new HashMap<>();
+		final List<Recommend.Unlock> unlocks = Recommend.unlocks(game);
 		int defaultIndex = -1;
 		final int lastBoarded = game.varbit(VarbitID.SAILING_LAST_PERSONAL_BOAT_BOARDED);
 		int lastIndex = 0;
@@ -208,16 +208,17 @@ final class PanelModel
 				{
 					// With the setting off a close tier reads as plain MAX (the part stays; its "2 to go" goes).
 					kept.add(u.state != Upgrade.State.LOCKED ? u : new Upgrade(u.tag, u.title, u.slot, u.hotspots, u.current,
-						null, u.target, Upgrade.State.MAX, java.util.Collections.emptyList(), u.tiers, false));
+						null, u.target, Upgrade.State.MAX, java.util.Collections.emptyList(), u.tiers));
 				}
 				upgrades = kept;
 			}
-			final Map<Integer, List<HotspotAdvisor.Option>> free = new LinkedHashMap<>();
+			final Map<Integer, List<Recommend.Row>> spots = new LinkedHashMap<>();
 			for (Boat.Hotspot h : boat.hotspots)
 			{
 				if (h.free())
 				{
-					free.put(h.index, HotspotAdvisor.options(boat, h, levels, config.showLocked()));
+					spots.put(h.index, Recommend.spotRows(boat, h.index, HotspotAdvisor.options(boat, h, levels, config.showLocked()),
+						levels, unlocks));
 				}
 			}
 			for (Upgrade u : upgrades)
@@ -226,17 +227,11 @@ final class PanelModel
 				{
 					nameAll(game, names, pictures, stackable, p);
 				}
-				// Every tier of the ladder: a tier picked on it shows its materials too.
+				// Every tier of the ladder: a tier opened on it shows its materials, and the lists show its picture.
 				for (Part p : u.tiers)
 				{
 					nameAll(game, names, pictures, stackable, p);
-				}
-			}
-			for (List<HotspotAdvisor.Option> list : free.values())
-			{
-				for (HotspotAdvisor.Option o : list)
-				{
-					nameAll(game, names, pictures, stackable, o.part);
+					picture(game, pictures, PartPictures.item(p));
 				}
 			}
 			Stats totals = boat.totals();
@@ -249,12 +244,34 @@ final class PanelModel
 			{
 				lastIndex = views.size();
 			}
-			views.add(new BoatView(boat, totals, upgrades, HotspotAdvisor.groups(boat, levels, config.showLocked()), free));
+			final Recommend.Road road = Recommend.road(boat, upgrades, levels, unlocks, config.showLocked());
+			final List<Recommend.Row> shown = new ArrayList<>(road.built);
+			shown.addAll(road.openable());
+			spots.values().forEach(shown::addAll);
+			for (Recommend.Row r : shown)
+			{
+				// A facility that is not built yet, or what fits a free spot: its materials and its picture too.
+				nameAll(game, names, pictures, stackable, r.part);
+				picture(game, pictures, r.picture);
+			}
+			views.add(new BoatView(boat, totals, upgrades, spots, road));
 		}
 		final Holdings h = new Holdings(holdings, config.countInventory());
 		return new PanelModel(true, levels, fleet.owned(), views, defaultIndex >= 0 ? defaultIndex : lastIndex,
 			new Materials(h, id -> names.getOrDefault(id, "Item " + id), id -> stackable.getOrDefault(id, false)),
-			config.showLocked(), config.materialsInRows(), config.wikiOnRightClick(), pictures, gatherKey);
+			config.showLocked(), config.wikiOnRightClick(), pictures, gatherKey);
+	}
+
+	private static void picture(GameData game, Map<Integer, java.awt.Image> pictures, int itemId)
+	{
+		if (itemId >= 0 && !pictures.containsKey(itemId))
+		{
+			final java.awt.Image image = game.itemImage(itemId);
+			if (image != null)
+			{
+				pictures.put(itemId, image);
+			}
+		}
 	}
 
 	private static void nameAll(GameData game, Map<Integer, String> names, Map<Integer, java.awt.Image> pictures,

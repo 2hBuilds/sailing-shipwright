@@ -33,7 +33,7 @@ public class NavIconTest
 	@Test
 	public void theIconIsSixteenBySixteenArgb()
 	{
-		final BufferedImage icon = NavIcon.create();
+		final BufferedImage icon = NavIcon.create(SailingShipwrightConfig.SidebarIcon.BOAT_AND_COIN);
 		assertEquals(16, icon.getWidth());
 		assertEquals(16, icon.getHeight());
 		assertEquals(BufferedImage.TYPE_INT_ARGB, icon.getType());
@@ -42,7 +42,7 @@ public class NavIconTest
 	@Test
 	public void theCoinIsDrawnPixelForPixelAsTheCoinGlyphDrawsIt()
 	{
-		final BufferedImage icon = NavIcon.create();
+		final BufferedImage icon = NavIcon.create(SailingShipwrightConfig.SidebarIcon.BOAT_AND_COIN);
 		final BufferedImage coin = coinAlone();
 		int coinPixels = 0;
 		for (int y = 0; y < NavIcon.SIZE; y++)
@@ -62,7 +62,7 @@ public class NavIconTest
 	@Test
 	public void thePictureLiesClearOfTheCoinsCircle()
 	{
-		final BufferedImage icon = NavIcon.create();
+		final BufferedImage icon = NavIcon.create(SailingShipwrightConfig.SidebarIcon.BOAT_AND_COIN);
 		final BufferedImage coin = coinAlone();
 		int pictureOnly = 0;
 		for (int y = 0; y < NavIcon.SIZE; y++)
@@ -86,7 +86,7 @@ public class NavIconTest
 	public void thePictureIsTheChosenSloop()
 	{
 		// Pinned 2026-12-03: design 1d, the sloop, with water W4. A change to the picture changes this sum on purpose.
-		final BufferedImage icon = NavIcon.create();
+		final BufferedImage icon = NavIcon.create(SailingShipwrightConfig.SidebarIcon.BOAT_AND_COIN);
 		final BufferedImage coin = coinAlone();
 		long sum = 0;
 		for (int y = 0; y < NavIcon.SIZE; y++)
@@ -101,5 +101,34 @@ public class NavIconTest
 			}
 		}
 		assertEquals(PINNED, sum);
+	}
+
+	@Test
+	public void theBoatOnlyIconHasNoCoinAndDiffersFromTheCoinOne()
+	{
+		final BufferedImage withCoin = NavIcon.create(SailingShipwrightConfig.SidebarIcon.BOAT_AND_COIN);
+		final BufferedImage boat = NavIcon.create(SailingShipwrightConfig.SidebarIcon.BOAT);
+		assertEquals(16, boat.getWidth());
+		assertEquals(16, boat.getHeight());
+		final BufferedImage coin = coinAlone();
+		boolean differs = false;
+		for (int y = 0; y < NavIcon.SIZE; y++)
+		{
+			for (int x = 0; x < NavIcon.SIZE; x++)
+			{
+				if ((coin.getRGB(x, y) >>> 24) != 0)
+				{
+					assertEquals("boat-only pixel " + x + "," + y + " is clear where the coin was", 0, boat.getRGB(x, y) >>> 24);
+				}
+				// Where the picture is not the coin's, both icons agree.
+				if (withCoin.getRGB(x, y) != boat.getRGB(x, y))
+				{
+					differs = true;
+					assertEquals(coin.getRGB(x, y), withCoin.getRGB(x, y));
+				}
+			}
+		}
+		assertTrue("the two pictures differ", differs);
+		assertEquals(withCoin.getRGB(15, 15), boat.getRGB(15, 15));
 	}
 }

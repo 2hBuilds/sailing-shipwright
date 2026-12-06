@@ -59,14 +59,21 @@ public final class NavIcon
 	{
 	}
 
-	/** A new 16 x 16 ARGB image of the icon. */
-	public static BufferedImage create()
+
+	/**
+	 * A new 16 x 16 ARGB image of the chosen icon: the boat with the 2h coin, or the same boat alone, in the same
+	 * place (the sloop already fills the bottom-right, so it keeps its pixels and the coin's corner is left clear).
+	 */
+	public static BufferedImage create(SailingShipwrightConfig.SidebarIcon choice)
 	{
 		final BufferedImage img = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
 		final Graphics2D g = img.createGraphics();
 		try
 		{
-			CoinGlyph.paint(g);
+			if (choice != SailingShipwrightConfig.SidebarIcon.BOAT)
+			{
+				CoinGlyph.paint(g);
+			}
 			for (int y = 0; y < PICTURE.length; y++)
 			{
 				for (int x = 0; x < PICTURE[y].length(); x++)

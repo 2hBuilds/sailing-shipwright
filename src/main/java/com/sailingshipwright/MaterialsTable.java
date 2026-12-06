@@ -1,126 +1,100 @@
 package com.sailingshipwright;
 
+import java.awt.BasicStroke;
 import java.awt.Font;
 import java.awt.Rectangle;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * A part's materials as the pictures draw them (CSS .mh, .mr, .bar, .msum): name, NEED, HAVE and the shortfall in
- * the status colour, a thin bar under a partial row, then the n/m pill and the one-line verdict.
+ * The inventory check as it sits inside an opened row of the build list: what you CARRY against what the part needs
+ * (unnoted inventory only), where the rest is (a note, the bank, nowhere), the inventory slots the build takes, and
+ * one line saying what to do. Set in the row's own sizes (10.5 px at 150 % text for words and figures): nothing is cut,
+ * a long name wraps.
  */
 final class MaterialsTable
 {
-	private static final float ROW = 12.5f;
+	/** From a material's last baseline to the next row (7.5 px at 150 % text); its dim line sits 13 px under it. */
+	private static final float BELOW = 5f;
+	private static final float WHERE = 10.2f;
+	/** The type: 10.5 px at 150 % text. */
+	private static final float TYPE = RowDetails.WORDS;
+	/** Between two lines of words. */
+	private static final float STEP = 9.4f;
 
 	private MaterialsTable()
 	{
 	}
 
 	/**
-	 * A material row opened in place: the item's picture, the bank and the inventory apart, and what is still short.
-	 * Returns the y under it.
+	 * Paints the check at (x, top), {@code w} wide, in layout units; returns the y under it.
 	 */
-	private static int opened(Ink ink, PanelModel model, Materials.Line l, String partName, int x, int top, int w)
+	static float paintCarry(Ink ink, PanelModel model, Gather g, Part part, float x, float top, float w)
 	{
-		final Holdings h = model.materials.holdings();
-		final java.awt.Image picture = model.picture(l.itemId);
-		final int height = 26;
-		ink.fill(Ink.BAR_GROUND, x, top + 1, w, height);
-		ink.fill(Ink.LABEL, x, top + 1, 2, height);
-		int tx = x + 6;
-		if (picture != null && ink.paint)
+		final Font words = Ink.ui(TYPE, false, 0f);
+		final Font small = words;
+		final Font label = Ink.ui(TYPE, false, 0.3f);
+		final Font plain = Ink.mono(TYPE, false);
+		final Font bold = Ink.mono(TYPE, true);
+		final float right = x + w;
+		final float carryRight = right - 1f;
+		final float needRight = carryRight - 31f;
+		final float nameX = x + 10f;
+		final float nameRoom = needRight - 24f - nameX;
+		final Holdings holdings = model.materials.holdings();
+		float y = top;
+		ink.fillLine(Ink.RULE, x, y + 0.5f, right - 1f);
+		y += 2f;
+		if (!holdings.bankSeen)
 		{
-			ink.g.drawImage(picture, x + 5, top + 3, 25, 22, null);
+			for (String line : ink.wrap("bank not seen yet - open your bank once", small, Math.round(w)))
+			{
+				ink.textAt(line, small, Ink.ORANGE, x, y + 7.2f);
+				y += STEP;
+			}
+			y += 0.5f;
 		}
-		if (picture != null)
-		{
-			tx = x + 34;
-			ink.region(new java.awt.Rectangle(x + 3, top + 1, 29, height), PartCard.wiki(model, l.name),
-				HoverCard.Content.material(l, picture, partName, h.bankSeen, model.wikiOnRightClick));
-		}
-		final Font label = Ink.ui(7f, false, 0.5f);
-		final Font num = Ink.mono(8.5f, true);
-		final int b1 = top + 11;
-		int cx = ink.text("BANK ", label, Ink.LABEL, tx, b1);
-		cx = ink.text(h.bankSeen ? Materials.amount(l.bank) : "not seen", num, h.bankSeen ? Ink.WHITE : Ink.ORANGE, cx, b1) + 6;
-		if (h.countInventory)
-		{
-			cx = ink.text("INV ", label, Ink.LABEL, cx, b1);
-			ink.text(Materials.amount(l.inventory), num, Ink.WHITE, cx, b1);
-		}
-		final int b2 = top + 23;
-		if (l.shortBy() > 0)
-		{
-			cx = ink.text("SHORT ", label, Ink.LABEL, tx, b2);
-			ink.text(Materials.amount(l.shortBy()), num, Ink.statusColour(l.status()), cx, b2);
-		}
-		else
-		{
-			ink.text("ENOUGH FOR THIS UPGRADE", label, Ink.GREEN, tx, b2);
-		}
-		return top + height + 3;
-	}
 
-	/**
-	 * The table while the part's box button is lit: what you CARRY against what the part needs (unnoted inventory
-	 * only), where the rest is (a note, the bank, nowhere), the inventory slots the build takes, and one line saying
-	 * what to do. Returns the y under it.
-	 */
-	static int paintCarry(Ink ink, PanelModel model, Gather g, Part part, int x, int top, int w)
-	{
-		final int tagRight = x + w;
-		final int carryRight = tagRight - 40;
-		final int needRight = carryRight - 27;
-		int y = top + 3;
-		ink.line(Ink.RULE, Ink.THIN, x, y, x + w, y);
-		y += 2;
-		if (!model.materials.holdings().bankSeen)
-		{
-			y = ink.paragraph("bank not seen yet - open your bank once", Ink.ui(7.5f, false, 0.3f), Ink.ORANGE, x, y, w, 10);
-		}
-		final Font head = Ink.ui(7f, false, 0.7f);
-		final int hb = ink.baseline(head, y, 9);
-		// The full heading where it fits; the short one on a narrow card.
-		final int headRoom = needRight - 24 - x;
-		ink.text(Ink.width(ink.g, head, "INVENTORY CHECK") <= headRoom ? "INVENTORY CHECK" : "CHECK", head, Ink.AMBER, x, hb);
-		ink.textRight("NEED", head, Ink.LABEL, needRight, hb);
-		ink.textRight("CARRY", head, Ink.AMBER, carryRight + 2, hb);
-		y += 10;
-		final Font name = Ink.ui(8.8f, false, 0f);
-		final Font q = Ink.mono(9.5f, false);
-		final Font h = Ink.mono(9.5f, true);
-		final Font tagFont = Ink.ui(7f, false, 0f);
+		// The heading and the columns.
+		final String full = "INVENTORY CHECK";
+		final boolean fits = Ink.width(ink.g, label, full) <= needRight - 30f - x;
+		ink.textAt(fits ? full : "CHECK", label, Ink.AMBER, x, y + 7.2f);
+		ink.textAt("NEED", label, Ink.LABEL, needRight - Ink.width(ink.g, label, "NEED"), y + 7.2f);
+		ink.textAt("CARRY", label, Ink.AMBER, carryRight - Ink.width(ink.g, label, "CARRY"), y + 7.2f);
+		y += 10.5f;
+
 		for (Gather.Row row : g.rows)
 		{
-			final Rectangle r = new Rectangle(x - 3, y, w + 6, Math.round(ROW));
-			ink.rowHighlight(r);
-			final int b = ink.baseline(name, y, ROW);
+			final float rowTop = y;
 			final boolean noted = !row.ok() && row.unnote() > 0;
-			if (noted)
+			final String name = row.name.toLowerCase(Locale.ROOT);
+			final Font sized = words;
+			final List<String> lines = ink.wrap(name, sized, Math.round(nameRoom));
+			final float base = y + 7.2f;
+			glyph(ink, row, noted, x, base);
+			float ny = base;
+			for (String line : lines)
 			{
-				ink.text("N", Ink.mono(8f, true), Ink.AMBER, x, b);
+				ink.textAt(line, sized, row.ok() ? Ink.ROW_TEXT : Ink.SUMMARY, nameX, ny);
+				ny += STEP;
 			}
-			else
+			final String need = Materials.amount(row.need);
+			final String carried = Materials.amount(row.carried);
+			ink.textAt(need, plain, Ink.SOFT, needRight - Ink.width(ink.g, plain, need), base);
+			ink.textAt(carried, bold, noted ? Ink.AMBER : Ink.statusColour(row.status()),
+				carryRight - Ink.width(ink.g, bold, carried), base);
+			final float last = ny - STEP;
+			y = last + BELOW;
+			final String where = where(row);
+			if (!where.isEmpty())
 			{
-				ink.status(row.status(), x, b);
-			}
-			ink.fitText(row.name.toLowerCase(Locale.ROOT), name, row.ok() ? Ink.ROW_TEXT : Ink.SUMMARY, x + 9, b, needRight - x - 9 - 26);
-			ink.textRight(Materials.amount(row.need), q, Ink.SOFT, needRight, b);
-			ink.textRight(Materials.amount(row.carried), h, noted ? Ink.AMBER : Ink.statusColour(row.status()), carryRight, b);
-			final String tag = row.tag();
-			if (!tag.isEmpty())
-			{
-				final Font sized = ink.shrink(tag, tagFont, 37);
-				ink.textRight(tag, sized, tag.startsWith("-") ? Ink.RED_DEEP : noted ? Ink.AMBER : Ink.LABEL, tagRight, b);
-			}
-			y += Math.round(ROW);
-			// A click opens the row in place, as in the plain table: the picture (with its hover card), bank and inventory.
-			final String rowKey = part.name + ":" + row.itemId;
-			if (rowKey.equals(ink.expanded))
-			{
-				y = opened(ink, model, model.materials.line(row.itemId, row.need), part.name, x + 9, y, tagRight - x - 9);
+				ink.textAt(where, small, where.startsWith("-") || where.endsWith("short") ? Ink.RED_DEEP : noted ? Ink.AMBER : Ink.LABEL,
+					nameX, last + WHERE);
+				y = last + WHERE + BELOW;
 			}
 			final List<String> wiki = new ArrayList<>();
 			if (model.wikiOnRightClick)
@@ -128,136 +102,110 @@ final class MaterialsTable
 				wiki.add(row.name);
 				wiki.add(part.name);
 			}
-			ink.region(r, () -> ink.toggle.accept(rowKey), wiki);
+			ink.region(new Rectangle(Math.round(x), Math.round(rowTop), Math.round(w), Math.round(y - rowTop)), (Runnable) null, wiki);
 		}
+
 		// The inventory slots the build takes: filled, still to fill, free.
-		y += 3;
+		y += 1.5f;
 		final int needed = g.slotsNeeded();
 		final int filled = g.slotsFilled();
-		final Font slotFont = Ink.ui(7f, false, 0.5f);
-		final int sb = ink.baseline(slotFont, y, 9);
-		final int sx = ink.text("SLOTS ", slotFont, Ink.LABEL, x, sb);
-		ink.text(needed + " of " + Holdings.INVENTORY_SLOTS, Ink.mono(8f, true), g.slotsShort() > 0 ? Ink.RED_DEEP : Ink.SOFT, sx, sb);
+		final float sx = ink.textAt("SLOTS ", label, Ink.LABEL, x, y + 7.2f);
+		ink.textAt(needed + " of " + Holdings.INVENTORY_SLOTS, bold, g.slotsShort() > 0 ? Ink.RED_DEEP : Ink.SOFT, sx, y + 7.2f);
 		if (g.slotsShort() > 0)
 		{
-			ink.textRight("free " + g.slotsShort() + " more", Ink.ui(7f, false, 0.2f), Ink.RED_DEEP, tagRight, sb);
+			final String free = "free " + g.slotsShort() + " more";
+			ink.textAt(free, small, Ink.RED_DEEP, right - 1f - Ink.width(ink.g, small, free), y + 7.2f);
 		}
-		y += 10;
-		final int cell = Math.max(3, w / Holdings.INVENTORY_SLOTS);
-		for (int i = 0; i < Holdings.INVENTORY_SLOTS; i++)
+		y += 10f;
+		final float cell = Math.max(2f, (w - 1f) / Holdings.INVENTORY_SLOTS);
+		if (ink.paint)
 		{
-			final int cx = x + i * cell;
-			if (i < filled)
+			for (int i = 0; i < Holdings.INVENTORY_SLOTS; i++)
 			{
-				ink.fill(Ink.GREEN, cx, y, cell - 1, 5);
-			}
-			else if (i < needed)
-			{
-				ink.box(Ink.ORANGE, Ink.THIN, cx, y, cell - 2, 4);
-			}
-			else
-			{
-				ink.fill(Ink.BAR_GROUND, cx, y, cell - 1, 5);
-			}
-		}
-		y += 8;
-		if (part.table == PartTable.FACILITY)
-		{
-			y = ink.paragraph("a facility also needs a saw and a hammer", Ink.ui(7.5f, false, 0.2f), Ink.MUTED, x, y, w, 10);
-		}
-		final int carried = g.carriedCount();
-		final Materials.Status s = g.ready() ? Materials.Status.ALL : carried > 0 ? Materials.Status.SOME : Materials.Status.NONE;
-		final Font pill = Ink.mono(8f, true);
-		final int pb = ink.baseline(pill, y, 11);
-		final int pw = ink.chip(carried + "/" + g.rows.size(), pill, Ink.statusColour(s), Ink.AMBER_INK, x, pb, 3, 11);
-		final int after = ink.paragraph(g.errand(), Ink.ui(8f, false, 0f), g.ready() ? Ink.GREEN : Ink.SUMMARY, x + pw + 4, y,
-			w - pw - 4, 11);
-		return Math.max(after, y + 11) + 1;
-	}
-
-	/** Draws the table from {@code top}; returns the y under it. {@code partName} is the part the materials are for. */
-	static int paint(Ink ink, PanelModel model, List<Part.Need> needs, int times, boolean schematic, String partName,
-		int x, int top, int w)
-	{
-		final Materials m = model.materials;
-		final List<Materials.Line> lines = m.lines(needs, times);
-		if (lines.isEmpty())
-		{
-			return top;
-		}
-		final int shortRight = x + w;
-		// The shortfall column goes when the text is set large and the names need the room (the hover card has it).
-		final boolean shortColumn = w >= 150;
-		final int haveRight = shortRight - (shortColumn ? 34 : 2);
-		final int needRight = haveRight - 30;
-		int y = top + 3;
-		ink.line(Ink.RULE, Ink.THIN, x, y, x + w, y);
-		y += 2;
-		if (!m.holdings().bankSeen)
-		{
-			y = ink.paragraph("bank not seen yet - open your bank once", Ink.ui(7.5f, false, 0.3f), Ink.ORANGE, x, y, w, 10);
-		}
-		final Font head = Ink.ui(7f, false, 0.7f);
-		final int hb = ink.baseline(head, y, 9);
-		final String where = m.holdings().bankSeen ? (m.holdings().countInventory ? "bank + inv" : "bank") : "inv";
-		final int hx = ink.text("MATERIALS", head, Ink.LABEL, x, hb);
-		ink.fitText(" · " + where, Ink.ui(7f, false, 0.3f), Ink.LABEL, hx, hb, needRight - 24 - hx);
-		ink.textRight("NEED", head, Ink.LABEL, needRight, hb);
-		ink.textRight("HAVE", head, Ink.LABEL, haveRight + 4, hb);
-		y += 10;
-		final Font name = Ink.ui(8.8f, false, 0f);
-		final Font q = Ink.mono(9.5f, false);
-		final Font h = Ink.mono(9.5f, true);
-		final Font sh = Ink.mono(8f, true);
-		for (Materials.Line l : lines)
-		{
-			final boolean partial = l.status() == Materials.Status.SOME;
-			final Rectangle r = new Rectangle(x - 3, y, w + 6, Math.round(ROW) + (partial ? 3 : 0));
-			final String rowKey = partName + ":" + l.itemId;
-			ink.rowHighlight(r);
-			final int b = ink.baseline(name, y, ROW);
-			ink.status(l.status(), x, b);
-			ink.fitText(l.name.toLowerCase(Locale.ROOT), name, partial ? Ink.SUMMARY : Ink.ROW_TEXT, x + 9, b, needRight - x - 9 - 30);
-			ink.textRight(Materials.amount(l.need), q, Ink.SOFT, needRight, b);
-			ink.textRight(Materials.amount(l.have), h, Ink.statusColour(l.status()), haveRight, b);
-			if (shortColumn && l.shortBy() > 0 && l.have > 0)
-			{
-				ink.textRight("-" + Materials.amount(l.shortBy()), sh, Ink.statusColour(l.status()), shortRight, b);
-			}
-			y += Math.round(ROW);
-			if (partial)
-			{
-				final int bw = shortRight - (x + 9);
-				ink.fill(Ink.BAR_GROUND, x + 9, y, bw, 2);
-				ink.fill(Ink.ORANGE, x + 9, y, (int) Math.round(bw * (l.have / (double) l.need)), 2);
-				y += 3;
-			}
-			final String key = partName + ":" + l.itemId;
-			if (key.equals(ink.expanded))
-			{
-				y = opened(ink, model, l, partName, x + 9, y, shortRight - x - 9);
-			}
-			final List<String> wiki = new ArrayList<>();
-			if (model.wikiOnRightClick)
-			{
-				wiki.add(l.name);
-				if (partName != null)
+				final Rectangle2D.Float box = new Rectangle2D.Float(x + i * cell, y, cell - 0.8f, 4.4f);
+				if (i < filled)
 				{
-					wiki.add(partName);
+					ink.g.setColor(Ink.GREEN);
+					ink.g.fill(box);
+				}
+				else if (i < needed)
+				{
+					ink.g.setColor(Ink.ORANGE);
+					ink.g.setStroke(new BasicStroke(0.6f));
+					ink.g.draw(box);
+					ink.g.setStroke(Ink.THIN);
+				}
+				else
+				{
+					ink.g.setColor(Ink.BAR_GROUND);
+					ink.g.fill(box);
 				}
 			}
-			ink.region(r, () -> ink.toggle.accept(rowKey), wiki);
 		}
-		y += 3;
-		final int owned = Materials.owned(lines);
-		final Materials.Status s = owned == lines.size() ? Materials.Status.ALL
-			: owned > 0 ? Materials.Status.SOME : Materials.Status.NONE;
-		final Font pill = Ink.mono(8f, true);
-		final Font verdict = Ink.ui(8f, false, 0f);
-		final String count = owned + "/" + lines.size();
-		final int pb = ink.baseline(pill, y, 11);
-		final int pw = ink.chip(count, pill, Ink.statusColour(s), Ink.AMBER_INK, x, pb, 3, 11);
-		final int after = ink.paragraph(m.verdict(lines, schematic), verdict, Ink.SUMMARY, x + pw + 4, y, w - pw - 4, 11);
-		return Math.max(after, y + 11) + 1;
+		y += 7f;
+		if (part.table == PartTable.FACILITY)
+		{
+			for (String line : ink.wrap("a facility also needs a saw and a hammer", small, Math.round(w)))
+			{
+				ink.textAt(line, small, Ink.MUTED, x, y + 7.2f);
+				y += STEP;
+			}
+		}
+
+		// The pill and the one line of what to do.
+		final int carried = g.carriedCount();
+		final Materials.Status status = g.ready() ? Materials.Status.ALL : carried > 0 ? Materials.Status.SOME : Materials.Status.NONE;
+		final String count = carried + "/" + g.rows.size();
+		final float pw = Ink.width(ink.g, bold, count) + 5f;
+		if (ink.paint)
+		{
+			ink.g.setColor(Ink.statusColour(status));
+			ink.g.fill(new Rectangle2D.Float(x, y + 0.5f, pw, 11.4f));
+		}
+		ink.textAt(count, bold, Ink.AMBER_INK, x + 2.5f, y + 8.8f);
+		float ey = y;
+		final Font errandFont = words;
+		for (String line : ink.wrap(g.errand(), errandFont, Math.round(w - pw - 3f)))
+		{
+			ink.textAt(line, errandFont, g.ready() ? Ink.GREEN : Ink.SUMMARY, x + pw + 3f, ey + 8.8f);
+			ey += STEP + 0.4f;
+		}
+		return Math.max(ey, y + 12.4f);
+	}
+
+	/** Where the rest of a material is, in words: "noted", "bank 400", "10 short"; "" when it is carried. */
+	private static String where(Gather.Row row)
+	{
+		final String tag = row.tag();
+		return tag.startsWith("-") ? tag.substring(1) + " short" : tag;
+	}
+
+	/** The mark at a row's left: a tick, a half circle, a cross, or "N" for a noted stack. */
+	private static void glyph(Ink ink, Gather.Row row, boolean noted, float x, float base)
+	{
+		final Font f = Ink.ui(TYPE, false, 0f);
+		if (noted)
+		{
+			ink.textAt("N", Ink.mono(TYPE, true), Ink.AMBER, x, base);
+		}
+		else if (row.status() == Materials.Status.ALL)
+		{
+			ink.textAt("✓", f, Ink.GREEN, x, base);
+		}
+		else if (row.status() == Materials.Status.SOME)
+		{
+			if (ink.paint)
+			{
+				ink.g.setColor(Ink.ORANGE);
+				ink.g.setStroke(new BasicStroke(0.8f));
+				ink.g.draw(new Ellipse2D.Float(x, base - 5.4f, 5.4f, 5.4f));
+				ink.g.fill(new Arc2D.Float(x, base - 5.4f, 5.4f, 5.4f, 90, 180, Arc2D.PIE));
+				ink.g.setStroke(Ink.THIN);
+			}
+		}
+		else
+		{
+			ink.textAt("✗", f, Ink.RED_DEEP, x, base);
+		}
 	}
 }

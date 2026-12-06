@@ -48,8 +48,8 @@ public class StatPathsTest
 	{
 		final List<StatPaths.Step> hp = StatPaths.steps(boat(model(), Boat.SLOOP), Stats.Kind.HP, null, levels);
 		final List<String> w = words(hp);
-		assertTrue(w.toString(), w.contains("Hull > camphor +60 ready"));
-		assertTrue(w.toString(), w.contains("Keel > adamant +10 ready"));
+		assertTrue(w.toString(), w.contains("Hull > camphor +60 upgrade"));
+		assertTrue(w.toString(), w.contains("Keel > adamant +10 upgrade"));
 		assertTrue(w.toString(), w.contains("Hull > ironwood +100 lvl 81"));
 		boolean lockedSeen = false;
 		int lastGap = -1;
@@ -75,7 +75,7 @@ public class StatPathsTest
 	{
 		// Camphor and Ironwood both sail at 2.5; only Rosewood, at 93, is faster than what can be built now.
 		final List<String> speed = words(StatPaths.steps(boat(model(), Boat.SLOOP), Stats.Kind.BASE_SPEED, Stats.Kind.SPEED_CAP, levels));
-		assertTrue(speed.toString(), speed.contains("Hull > camphor +25% ready"));
+		assertTrue(speed.toString(), speed.contains("Hull > camphor +25% upgrade"));
 		assertTrue(speed.toString(), speed.contains("Hull > rosewood +50% lvl 93"));
 		assertFalse("Ironwood is no faster than Camphor: " + speed, speed.toString().contains("ironwood"));
 	}
@@ -85,7 +85,7 @@ public class StatPathsTest
 	{
 		// The raft's hull, Oak to Camphor: speed 1.5 to 2.5 and the cap 2.5 to 3.0.
 		final List<String> speed = words(StatPaths.steps(boat(model(), Boat.RAFT), Stats.Kind.BASE_SPEED, Stats.Kind.SPEED_CAP, levels));
-		assertTrue(speed.toString(), speed.contains("Hull > camphor +67% · cap +0.5 ready"));
+		assertTrue(speed.toString(), speed.contains("Hull > camphor +67% · cap +0.5 upgrade"));
 	}
 
 	@Test
@@ -138,9 +138,9 @@ public class StatPathsTest
 		return view;
 	}
 
-	/** The stats block's cells in order: hitpoints, speed, acceleration, wind, armour, cargo, rapids, storms. */
+	/** The stats box's cells in order: hitpoints, speed, speed cap, acceleration, wind, armour, cargo, rapids, storms. */
 	private static final int HITPOINTS = 0;
-	private static final int CARGO = 5;
+	private static final int CARGO = 6;
 
 	private static Ink.Region cell(ShipwrightView view, int index)
 	{
@@ -148,35 +148,33 @@ public class StatPathsTest
 		final List<Ink.Region> cells = new ArrayList<>();
 		for (Ink.Region r : view.regions())
 		{
-			if (r.bounds.height == 21 && r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null)
+			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null)
 			{
 				cells.add(r);
 			}
 		}
-		assertEquals("the eight stats", 8, cells.size());
+		assertEquals("the nine stats", 9, cells.size());
 		return cells.get(index);
 	}
 
-	/** The ladder's region for a tier, found by the name on its card. */
-	private static Ink.Region rung(ShipwrightView view, String partName)
+	/** Whether the list's box shows an answer: only the road has the "you are here" line. */
+	private static boolean answering(ShipwrightView view)
 	{
 		view.getPreferredSize();
-		for (Ink.Region r : view.regions())
-		{
-			if (r.tip != null && r.tip.title.equals(partName))
-			{
-				return r;
-			}
-		}
-		return null;
+		return view.listLayout().lineTop < 0;
 	}
 
+	/** The row of the stat's answer for a part, or null (also while the box shows the road). */
 	private static Ink.Region listRow(ShipwrightView view, String partName)
 	{
-		view.getPreferredSize();
+		if (!answering(view))
+		{
+			return null;
+		}
 		for (Ink.Region r : view.regions())
 		{
-			if (r.tip == null && r.card == null && r.click != null && !r.wiki.isEmpty() && r.wiki.get(0).equals(partName))
+			if (r.tip == null && r.card == null && r.click != null && !r.wiki.isEmpty() && r.wiki.get(0).equals(partName)
+				&& r.bounds.height >= 18)
 			{
 				return r;
 			}
@@ -189,21 +187,23 @@ public class StatPathsTest
 	{
 		// The user's word, 2026-12-05: the hover card on a stat goes, the click stays.
 		final ShipwrightView view = view();
-		for (int i = 0; i < 8; i++)
+		for (int i = 0; i < 9; i++)
 		{
 			assertNull(cell(view, i).tip);
 		}
 	}
 
 	@Test
-	public void p7AClickPinsTheListAndASecondClickClosesIt()
+	public void p7AClickFillsTheBoxWithTheListAndASecondClickPutsTheRoadBack()
 	{
 		final ShipwrightView view = view();
-		assertNull("closed to begin with", listRow(view, "Ironwood hull"));
+		assertFalse("the road to begin with", answering(view));
 		cell(view, HITPOINTS).click.run();
-		assertNotNull("the list is open: a row for the Ironwood hull", listRow(view, "Ironwood hull"));
+		assertTrue("the answer fills the box", answering(view));
+		assertNotNull("with a row for the Ironwood hull", listRow(view, "Ironwood hull"));
 
 		cell(view, HITPOINTS).click.run();
+		assertFalse("the road is back", answering(view));
 		assertNull(listRow(view, "Ironwood hull"));
 		assertTrue("nothing is asked of the plugin", asked.isEmpty());
 	}
@@ -214,10 +214,17 @@ public class StatPathsTest
 		final ShipwrightView view = view();
 		cell(view, HITPOINTS).click.run();
 		listRow(view, "Ironwood hull").click.run();
-		final Ink.Region rung = rung(view, "Ironwood hull");
-		assertNotNull("the hull's card is open, with its ladder", rung);
-		assertEquals("and Ironwood is the tier it shows", "", rung.tip.hint);
-		assertNotNull("the list stays pinned", listRow(view, "Ironwood hull"));
+		final String open = view.openRowId();
+		assertNotNull("the hull's row is open in the build list", open);
+		assertTrue("and it is the Ironwood one: " + open, open.startsWith("U:A:"));
+		assertFalse("the road is back in the box", answering(view));
+		view.getPreferredSize();
+		boolean ironwood = false;
+		for (Ink.Region r : view.regions())
+		{
+			ironwood |= r.tip != null && r.tip.title.equals("Ironwood hull");
+		}
+		assertTrue("its tiers are shown, Ironwood among them", ironwood);
 	}
 
 	@Test
@@ -227,6 +234,7 @@ public class StatPathsTest
 		cell(view, HITPOINTS).click.run();
 		assertNotNull(listRow(view, "Ironwood hull"));
 		cell(view, CARGO).click.run();
+		assertTrue(answering(view));
 		assertNull("the hull raises no cargo: the hitpoints list is gone", listRow(view, "Ironwood hull"));
 		cell(view, CARGO).click.run();
 		cell(view, HITPOINTS).click.run();

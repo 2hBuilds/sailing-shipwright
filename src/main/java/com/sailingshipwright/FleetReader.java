@@ -93,6 +93,7 @@ final class FleetReader
 		final int boatRow = boatRows.get(0);
 		final String typeName = Rows.firstString(game.field(boatRow, SailingBoat.COL_NAME, 0));
 		final boolean temporary = Rows.firstInt(game.field(boatRow, SailingBoat.COL_TEMPORARY_BOAT, 0), 0) == 1;
+		final int levelRequired = Rows.firstInt(game.field(boatRow, SailingBoat.COL_LEVEL_REQUIRED, 0), 1);
 
 		final Map<Slot, List<Part>> options = new EnumMap<>(Slot.class);
 		final Map<Slot, Part> parts = new EnumMap<>(Slot.class);
@@ -126,7 +127,7 @@ final class FleetReader
 			: shipyard && lastBoarded == i + 1 ? "at the shipyard"
 			: place(game, port);
 		final String name = name(game, i, typeName);
-		return new Boat(i + 1, type, typeName, name, location, aboard, temporary, options, parts, hotspots);
+		return new Boat(i + 1, type, typeName, name, location, aboard, temporary, options, parts, hotspots, levelRequired);
 	}
 
 	/** Where a boat is, from its PORT value. */

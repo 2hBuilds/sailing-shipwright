@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 
 /**
  * The drawing: a side elevation over a top-down plan, callouts A-E, and the numbered hotspots (solid = built, dashed =
- * free, amber ring = an upgrade is ready). Ported from the design pictures' SVG drawings (docs/design/html: sloop in
+ * free, green ring = an upgrade can be built). Ported from the design pictures' SVG drawings (docs/design/html: sloop in
  * 1-base, skiff in 5-skiff, raft in 6-raft), drawn in their 210 px wide coordinates and scaled to the panel. A part
  * is drawn amber when selected, red when its next tier is locked. Hotspots are placed from their tiles in the game's
  * boat template (SailingBoat COL_HOTSPOT element 0), the bow at the end of the cargo-hold-only spot.
@@ -344,7 +344,6 @@ final class BoatDrawing
 		}
 		final Pen p = new Pen(g, ink, x0, top, k);
 		final Boat.Hotspot cargoSpot = boat.cargoHotspot();
-
 		// View titles and the water line.
 		final Font title = Ink.ui(7.5f, false, 1f);
 		p.text("SIDE", title, Ink.LINE_DIM, 4, s.sideTitleY);
@@ -453,8 +452,6 @@ final class BoatDrawing
 		}
 
 		// Hotspots.
-		int built = 0;
-		int free = 0;
 		for (Boat.Hotspot h : boat.hotspots)
 		{
 			final double[] at = place(boat, h);
@@ -465,17 +462,10 @@ final class BoatDrawing
 				hatch(p, new Rectangle2D.Float(cx - 13, cy - 11, 26, 22), cargoLook);
 			}
 			spot(p, ink, model, view, h, cx, cy, selected, select);
-			if (h.free())
-			{
-				free++;
-			}
-			else
-			{
-				built++;
-			}
 		}
 
-		// Leaders and callouts.
+		// Leaders first (each starts under its callout), then the callouts.
+		final Arrangement a = arrange(p, view, selected, s, raft, boat.has(Slot.KEEL), cargoSpot != null);
 		final String[] letters = {Slot.HULL.letter, Slot.SAILS.letter, Slot.KEEL.letter, Slot.HELM.letter, "E"};
 		for (int i = 0; i < letters.length; i++)
 		{
@@ -490,22 +480,12 @@ final class BoatDrawing
 			final float r = l.selected ? 1.9f : 1.6f;
 			p.fill(new Ellipse2D.Float(q[2] - r, q[3] - r, 2 * r, 2 * r), c);
 		}
-		final float aw = callout(p, ink, model, view, Slot.HULL.letter, "HULL", selected, select, 2, s.topRow);
-		if (raft)
+		callout(p, ink, model, select, a.hull);
+		callout(p, ink, model, select, a.mast);
+		callout(p, ink, model, select, a.helm);
+		if (a.cargo != null)
 		{
-			callout(p, ink, model, view, Slot.HELM.letter, "HELM", selected, select, 2 + aw + 6, s.topRow);
-		}
-		final float bw = calloutWidth(p, view, model, Slot.SAILS.letter, "MAST & SAILS", selected);
-		callout(p, ink, model, view, Slot.SAILS.letter, "MAST & SAILS", selected, select, 207 - bw, s.topRow);
-		float x = raft ? 62 : 2;
-		if (!raft)
-		{
-			x += callout(p, ink, model, view, Slot.HELM.letter, "HELM", selected, select, x, s.midRow) + 4;
-		}
-		float midEnd = x;
-		if (cargoSpot != null)
-		{
-			midEnd = x + callout(p, ink, model, view, "E", "CARGO HOLD", selected, select, x, s.midRow);
+			callout(p, ink, model, select, a.cargo);
 		}
 		if (raft)
 		{
@@ -513,49 +493,15 @@ final class BoatDrawing
 			p.textCentre("C", Ink.mono(8.5f, true), Ink.WATER, 158, s.midRow + 9);
 			p.text("NO KEEL", Ink.ui(8.2f, false, 0.5f), Ink.LINE_DIM, 166, s.midRow + 9);
 		}
-		else if (boat.has(Slot.KEEL))
+		else if (a.keel != null)
 		{
-			final boolean room = midEnd + 4 + calloutWidth(p, view, model, Slot.KEEL.letter, "KEEL", selected, true) <= 208;
-			final float cw = calloutWidth(p, view, model, Slot.KEEL.letter, "KEEL", selected, room);
-			callout(p, ink, model, view, Slot.KEEL.letter, "KEEL", selected, select, Math.max(midEnd + 4, 207 - cw), s.midRow, room);
-		}
-
-		// Legend.
-		final float ly = s.legend;
-		p.stroke(new Line2D.Float(2, ly, 208, ly), Ink.RULE, new BasicStroke(0.8f));
-		final Font lf = Ink.ui(7.6f, false, 0.3f);
-		p.fill(new Ellipse2D.Float(4.7f, ly + 4.7f, 6.6f, 6.6f), Ink.TEXT);
-		p.text("BUILT " + built, lf, Ink.SOFT, 14, ly + 10.4f);
-		p.stroke(new Ellipse2D.Float(46.7f, ly + 4.7f, 6.6f, 6.6f), Ink.LABEL, dashed(1f, 1.6f, 1.1f));
-		p.text("FREE " + free, lf, Ink.SOFT, 56, ly + 10.4f);
-		final Ellipse2D ready = new Ellipse2D.Float(86.7f, ly + 4.7f, 6.6f, 6.6f);
-		p.fill(ready, Ink.TEXT);
-		p.stroke(ready, Ink.AMBER, new BasicStroke(1.5f));
-		p.fitText("UPGRADE READY", lf, Ink.AMBER, 96, ly + 10.4f, 112);
-		float y = ly + 14;
-		if (view.upgrades.stream().anyMatch(u -> u.slot != null && u.state != Upgrade.State.READY))
-		{
-			p.fill(new Rectangle2D.Float(3, y, 18, 7), Ink.LABEL);
-			p.textCentre("MAX", Ink.ui(5.8f, true, 0f), Ink.NAVY_INK, 12, y + 5.7f);
-			p.fitText("BEST YOU CAN BUILD AT SAILING " + model.levels.sailing, lf, Ink.SOFT, 25, y + 6.2f, 183);
-			y += 10;
-		}
-		cursor(p, 5, y + 0.5f);
-		p.fitText("CLICK A CALLOUT OR A SPOT TO OPEN IT BELOW", lf, Ink.LABEL, 15, y + 8.2f, 193);
-		y += 10;
-		if (model.wikiOnRightClick)
-		{
-			mouse(p, 4.6f, y + 0.6f);
-			final Font sized = p.shrink("RIGHT-CLICK ANY NAME: OPEN IN WIKI", lf, 193);
-			final float tx = p.text("RIGHT-CLICK ANY NAME: ", sized, Ink.LABEL, 15, y + 8.4f);
-			p.text("OPEN IN WIKI", sized, Ink.SOFT, tx, y + 8.4f);
-			y += 10;
+			callout(p, ink, model, select, a.keel);
 		}
 		if (g != null)
 		{
 			g.dispose();
 		}
-		return top + Math.round((y + 3) * k);
+		return top + Math.round(s.legend * k);
 	}
 
 	private static BasicStroke dashed(float width, float... dash)
@@ -596,85 +542,204 @@ final class BoatDrawing
 		return r;
 	}
 
-	private static float calloutWidth(Pen p, PanelModel.BoatView view, PanelModel model, String letter, String label,
-		String selected)
+	/** One callout in the sheet's units: what it says, and where its one-line box sits (it is 14 high, 12 drawn unless selected). */
+	private static final class Callout
 	{
-		return calloutWidth(p, view, model, letter, label, selected, true);
-	}
+		final String letter;
+		final String label;
+		final Upgrade upgrade;
+		final boolean sel;
+		float x;
+		final float y;
+		float w;
 
-	/** {@code extras}: false leaves the MAX or level word out (a full row). */
-	private static float calloutWidth(Pen p, PanelModel.BoatView view, PanelModel model, String letter, String label,
-		String selected, boolean extras)
-	{
-		if (("U:" + letter).equals(selected))
+		Callout(PanelModel.BoatView view, String selected, String letter, String label, float y)
 		{
-			return 15 + p.width(Ink.ui(9.2f, true, 0.6f), label) + 6;
+			this.letter = letter;
+			this.label = label;
+			this.upgrade = find(view, letter);
+			this.sel = ("U:" + letter).equals(selected);
+			this.y = y;
 		}
-		final Upgrade u = extras ? find(view, letter) : null;
-		float extra = 0;
-		if (u != null && u.state == Upgrade.State.LOCKED)
+
+		/** Sizes it: the selected one's label is set larger, in a wider box. */
+		void size(Pen p)
 		{
-			extra = 12 + p.width(Ink.mono(7.5f, false), level(u, model)) + 2;
+			w = sel ? 15 + p.width(Ink.ui(9.2f, true, 0.6f), label) + 6 : 14 + p.width(Ink.ui(8.2f, true, 0.5f), label) + 4;
 		}
-		else if (u != null && (u.state == Upgrade.State.MAX || u.state == Upgrade.State.TOP))
+
+		float right()
 		{
-			extra = 24;
+			return x + w;
 		}
-		return 14 + p.width(Ink.ui(8.2f, true, 0.5f), label) + 4 + extra;
 	}
 
-	private static String level(Upgrade u, PanelModel model)
+	/** Every callout, once the rows have been laid out; null for a part the boat has not got. */
+	private static final class Arrangement
 	{
-		return String.valueOf(u.target.sailing > model.levels.sailing ? u.target.sailing : u.target.construction);
+		Callout hull;
+		Callout mast;
+		Callout helm;
+		Callout cargo;
+		Callout keel;
 	}
 
-	/** One callout: the letter, the label, and its state (selected amber box, ready amber, locked red, MAX blue). */
-	private static float callout(Pen p, Ink ink, PanelModel model, PanelModel.BoatView view, String letter, String label,
-		String selected, Consumer<String> select, float x, float y)
+	/**
+	 * The colour of a callout with a state, which fills its letter cell and draws its outline: green when something can be
+	 * built, blue when what is built is the best your levels allow, grey at the top tier, amber for an empty slot that
+	 * needs a level; null when the part has no upgrade at all.
+	 */
+	static Color stateColour(Upgrade u)
 	{
-		return callout(p, ink, model, view, letter, label, selected, select, x, y, true);
-	}
-
-	private static float callout(Pen p, Ink ink, PanelModel model, PanelModel.BoatView view, String letter, String label,
-		String selected, Consumer<String> select, float x, float y, boolean extras)
-	{
-		final Upgrade u = find(view, letter);
-		final float w = calloutWidth(p, view, model, letter, label, selected, extras);
-		if (("U:" + letter).equals(selected))
+		if (u == null)
 		{
-			p.fill(new Rectangle2D.Float(x, y, w, 14), Ink.AMBER);
+			return null;
+		}
+		switch (u.state)
+		{
+			case READY:
+				return Ink.GREEN;
+			case TOP:
+				return Ink.TOP;
+			default:
+				return u.current == null ? Ink.AMBER : Ink.BEST;
+		}
+	}
+
+	/** The dark of the letter on a state's colour. */
+	static Color stateInk(Upgrade u)
+	{
+		final Color c = stateColour(u);
+		return c == Ink.GREEN || c == Ink.AMBER ? Ink.AMBER_INK : Ink.NAVY_INK;
+	}
+
+	/** "Mast & sails" from "MAST & SAILS". */
+	private static String sentence(String label)
+	{
+		return label.substring(0, 1) + label.substring(1).toLowerCase(java.util.Locale.ROOT);
+	}
+
+	/**
+	 * What the mouse resting on a callout says: the state in a title and the part's tiers in one sentence, then, where the
+	 * click opens something to look at, "Click to open it in the list."; null when the part has no upgrade. The card's
+	 * hint line carries the click line.
+	 */
+	static HoverCard.Content tip(Upgrade u, String label, Levels levels)
+	{
+		if (u == null)
+		{
+			return null;
+		}
+		final String part = sentence(label);
+		final String click = "Click to open it in the list.";
+		final Part ahead = u.target != null ? u.target : u.next;
+		final String built = u.current == null ? null : u.current.tier();
+		switch (u.state)
+		{
+			case READY:
+				return new HoverCard.Content("Upgrade available", null, "", Collections.emptyList(),
+					part + ": " + (built == null ? "build " + u.target.tier() : built + " → " + u.target.tier()), click);
+			case TOP:
+				return new HoverCard.Content("Top tier built", null, "", Collections.emptyList(), part + ": " + built + ".", "");
+			default:
+				if (built == null)
+				{
+					return new HoverCard.Content("Needs a level", null, "", Collections.emptyList(),
+						part + ": " + ahead.tier() + " at " + Ladder.roadLevel(ahead, levels) + ".", "");
+				}
+				return new HoverCard.Content("Best for your level", null, "", Collections.emptyList(),
+					part + ": " + built + ". Next: " + ahead.tier() + " at " + Ladder.roadLevel(ahead, levels) + ".", click);
+		}
+	}
+
+	/**
+	 * Lays out every callout on one line each: the top row has the hull at the left and the mast and sails at the right
+	 * (the raft's helm after the hull), the lower row the helm at the left, the cargo hold after it and the keel at the
+	 * right (the raft's cargo hold stands from 62, clear of its "no keel" mark).
+	 */
+	private static Arrangement arrange(Pen p, PanelModel.BoatView view, String selected, Sheet s, boolean raft, boolean keel,
+		boolean cargo)
+	{
+		final Arrangement a = new Arrangement();
+		a.hull = new Callout(view, selected, Slot.HULL.letter, "HULL", s.topRow);
+		a.mast = new Callout(view, selected, Slot.SAILS.letter, "MAST & SAILS", s.topRow);
+		a.helm = new Callout(view, selected, Slot.HELM.letter, "HELM", raft ? s.topRow : s.midRow);
+		a.hull.size(p);
+		a.mast.size(p);
+		a.helm.size(p);
+		a.hull.x = 2;
+		a.mast.x = 207 - a.mast.w;
+		float end = 62;
+		if (raft)
+		{
+			a.helm.x = a.hull.right() + 6;
+		}
+		else
+		{
+			a.helm.x = 2;
+			end = a.helm.right() + 4;
+		}
+		if (cargo)
+		{
+			a.cargo = new Callout(view, selected, "E", "CARGO HOLD", s.midRow);
+			a.cargo.size(p);
+			a.cargo.x = end;
+			end = a.cargo.right() + 4;
+		}
+		if (keel && !raft)
+		{
+			a.keel = new Callout(view, selected, Slot.KEEL.letter, "KEEL", s.midRow);
+			a.keel.size(p);
+			a.keel.x = Math.max(end, 207 - a.keel.w);
+		}
+		return a;
+	}
+
+	/**
+	 * Draws one callout: the letter and the label in one box. The box's outline and the letter's cell are filled in the
+	 * state's colour (see {@link #stateColour}); the selected one is an amber band. The whole box is the click, the
+	 * right-click wiki and, with a state, the tip's target.
+	 */
+	private static void callout(Pen p, Ink ink, PanelModel model, Consumer<String> select, Callout c)
+	{
+		final Upgrade u = c.upgrade;
+		final float x = c.x;
+		final float w = c.w;
+		final float y = c.y;
+		final Rectangle2D region = new Rectangle2D.Float(x, y, w, 14);
+		if (ink.marked != null)
+		{
+			ink.marked.add(region);
+		}
+		if (c.sel)
+		{
+			p.fill(region, Ink.AMBER);
 			p.fill(new Rectangle2D.Float(x + 2, y + 2, 10, 10), Ink.AMBER_INK);
-			p.textCentre(letter, Ink.mono(8.5f, true), Ink.AMBER, x + 7, y + 10.3f);
-			p.text(label, Ink.ui(9.2f, true, 0.6f), Ink.AMBER_INK, x + 15, y + 10.4f);
+			p.textCentre(c.letter, Ink.mono(8.5f, true), Ink.AMBER, x + 7, y + 10.3f);
+			p.text(c.label, Ink.ui(9.2f, true, 0.6f), Ink.AMBER_INK, x + 15, y + 10.4f);
 		}
 		else
 		{
 			final float yy = y + 1;
-			final Color c = u == null ? Ink.LINE : u.state == Upgrade.State.READY ? Ink.AMBER
-				: Ink.LABEL;
+			final Color state = stateColour(u);
+			final Color edge = state != null ? state : u == null ? Ink.LINE : Ink.LABEL;
 			final Rectangle2D box = new Rectangle2D.Float(x, yy, w, 12);
 			p.fill(box, Ink.SHEET);
-			p.stroke(box, c, new BasicStroke(1f));
-			p.textCentre(letter, Ink.mono(8.5f, true), c, x + 6, yy + 9);
-			p.stroke(new Line2D.Float(x + 11, yy, x + 11, yy + 12), c, new BasicStroke(0.8f));
-			final float lx = p.text(label, Ink.ui(8.2f, true, 0.5f), Ink.WHITE, x + 14, yy + 9);
-			if (extras && u != null && u.state == Upgrade.State.LOCKED)
+			if (state != null)
 			{
-				lock(p, lx + 3, yy + 1.6f, Ink.LABEL);
-				p.text(level(u, model), Ink.mono(7.5f, false), Ink.LABEL, lx + 11, yy + 9);
+				p.fill(new Rectangle2D.Float(x + 0.5f, yy + 0.5f, 10.5f, 11), state);
 			}
-			else if (extras && u != null && (u.state == Upgrade.State.MAX || u.state == Upgrade.State.TOP))
-			{
-				p.fill(new Rectangle2D.Float(x + w - 23, yy + 2.5f, 20, 7), Ink.LABEL);
-				p.textCentre(u.state == Upgrade.State.TOP ? "TOP" : "MAX", Ink.ui(6f, true, 0.4f), Ink.NAVY_INK, x + w - 13, yy + 8.2f);
-			}
+			p.stroke(box, edge, new BasicStroke(1f));
+			p.textCentre(c.letter, Ink.mono(8.5f, true), state != null ? stateInk(u) : edge, x + 6, yy + 9);
+			p.stroke(new Line2D.Float(x + 11, yy, x + 11, yy + 12), edge, new BasicStroke(0.8f));
+			p.text(c.label, Ink.ui(8.2f, true, 0.5f), Ink.WHITE, x + 14, yy + 9);
 		}
 		if (u != null)
 		{
 			final Part part = u.current != null ? u.current : u.target;
-			ink.region(p.screen(new Rectangle2D.Float(x, y, w, 14)), () -> select.accept("U:" + letter), PartCard.wiki(model, part.name));
+			ink.button(p.screen(region), () -> select.accept("U:" + c.letter),
+				PartCard.wiki(model, part == null ? u.next.name : part.name), tip(u, c.label, model.levels));
 		}
-		return w;
 	}
 
 	private static void spot(Pen p, Ink ink, PanelModel model, PanelModel.BoatView view, Boat.Hotspot h, float cx, float cy,
@@ -704,7 +769,7 @@ final class BoatDrawing
 			p.fill(circle, Ink.TEXT);
 			if (u != null && u.state == Upgrade.State.READY)
 			{
-				p.stroke(circle, Ink.AMBER, new BasicStroke(1.8f));
+				p.stroke(circle, Ink.GREEN, new BasicStroke(1.8f));
 			}
 			p.textCentre(n, f, Ink.SHEET, cx, cy + 2.8f);
 		}
@@ -749,45 +814,6 @@ final class BoatDrawing
 		p.stroke(new Line2D.Float(cx + d, cy - d, cx - d, cy + d), c, spoke);
 	}
 
-	private static void lock(Pen p, float x, float y, Color c)
-	{
-		p.fill(new Rectangle2D.Float(x, y + 3.2f, 5.6f, 4.3f), c);
-		final Path2D shackle = path();
-		shackle.moveTo(x + 1.1f, y + 3.4f);
-		shackle.lineTo(x + 1.1f, y + 2.1f);
-		shackle.quadTo(x + 2.8f, y - 0.6f, x + 4.5f, y + 2.1f);
-		shackle.lineTo(x + 4.5f, y + 3.4f);
-		p.stroke(shackle, c, new BasicStroke(0.9f));
-	}
-
-	private static void cursor(Pen p, float x, float y)
-	{
-		final Path2D a = path();
-		a.moveTo(x, y);
-		a.lineTo(x, y + 9);
-		a.lineTo(x + 2.3f, y + 6.8f);
-		a.lineTo(x + 4.2f, y + 10.8f);
-		a.lineTo(x + 5.6f, y + 10.2f);
-		a.lineTo(x + 3.7f, y + 6.3f);
-		a.lineTo(x + 6.7f, y + 6.3f);
-		a.closePath();
-		p.fill(a, Color.WHITE);
-		p.stroke(a, Ink.SHEET, new BasicStroke(0.6f));
-	}
-
-	private static void mouse(Pen p, float x, float y)
-	{
-		p.stroke(new RoundRectangle2D.Float(x, y, 6.4f, 9, 6.4f, 6.4f), Color.WHITE, new BasicStroke(0.8f));
-		p.stroke(new Line2D.Float(x + 3.2f, y + 0.2f, x + 3.2f, y + 3.8f), Color.WHITE, new BasicStroke(0.6f));
-		p.stroke(new Line2D.Float(x + 0.2f, y + 3.8f, x + 6.2f, y + 3.8f), Color.WHITE, new BasicStroke(0.6f));
-		final Path2D button = path();
-		button.moveTo(x + 3.5f, y + 0.5f);
-		button.quadTo(x + 5.9f, y + 0.9f, x + 5.9f, y + 3.5f);
-		button.lineTo(x + 3.5f, y + 3.5f);
-		button.closePath();
-		p.fill(button, Ink.AMBER);
-	}
-
 	private static void dimensions(Pen p, Sheet s, boolean raft)
 	{
 		final float[] d = s.dims;
@@ -823,6 +849,47 @@ final class BoatDrawing
 		a.closePath();
 		p.fill(a, c);
 	}
+
+	/**
+	 * The one legend line under the drawings: what the two colours of the callouts mean, and "tap a part or a spot" at the
+	 * right when it fits. Returns the y under it.
+	 */
+	static int legend(Ink ink, int x, int top, int w)
+	{
+		final Font f = Ink.ui(Ink.SMALL, false, 0f);
+		final int base = top + 7;
+		int at = x;
+		final String green = "upgrade available";
+		final String blue = "best for your level";
+		if (ink.textWidth(f, green) + ink.textWidth(f, blue) + 9 + 8 + 9 + 4 > w)
+		{
+			// Two squares and their words do not fit side by side: one to a line, the hint left out.
+			ink.fill(Ink.GREEN, at, base - 6, 6, 6);
+			ink.text(green, ink.shrinkTo(green, f, w - 9 - 2, Ink.SMALL_FLOOR), Ink.MUTED, at + 9, base);
+			ink.fill(Ink.BEST, at, base + 4, 6, 6);
+			ink.text(blue, ink.shrinkTo(blue, f, w - 9 - 2, Ink.SMALL_FLOOR), Ink.MUTED, at + 9, base + 10);
+			return top + 20;
+		}
+		ink.fill(Ink.GREEN, at, base - 6, 6, 6);
+		at = ink.text("upgrade available", f, Ink.MUTED, at + 9, base) + 8;
+		ink.fill(Ink.BEST, at, base - 6, 6, 6);
+		at = ink.text("best for your level", f, Ink.MUTED, at + 9, base);
+		// The hint at the right when it fits whole at 9 px or more; the shorter one, or none, when it does not.
+		final int max = x + w - at - 6;
+		for (String tap : new String[]{"tap a part or a spot", "tap a part"})
+		{
+			final Font sized = ink.shrinkTo(tap, f, max, Ink.SMALL_FLOOR);
+			if (ink.textWidth(sized, tap) <= max)
+			{
+				ink.text(tap, sized, DIM, x + w - 2 - ink.textWidth(sized, tap), base);
+				break;
+			}
+		}
+		return top + 10;
+	}
+
+	/** The dim blue of "tap a part or a spot". */
+	private static final Color DIM = new Color(110, 145, 185);
 
 	static Upgrade find(PanelModel.BoatView view, String tag)
 	{
@@ -898,22 +965,6 @@ final class BoatDrawing
 				Ink.draw(g, f, s, x, y);
 			}
 			return x + width(f, s);
-		}
-
-		/** The largest size of {@code f}, down to 6, at which {@code s} fits {@code max}. */
-		Font shrink(String s, Font f, float max)
-		{
-			Font out = f;
-			while (out.getSize2D() > 6f && width(out, s) > max)
-			{
-				out = out.deriveFont(out.getSize2D() - 0.25f);
-			}
-			return out;
-		}
-
-		float fitText(String s, Font f, Color c, float x, float y, float max)
-		{
-			return text(s, shrink(s, f, max), c, x, y);
 		}
 
 		void textCentre(String s, Font f, Color c, float cx, float y)

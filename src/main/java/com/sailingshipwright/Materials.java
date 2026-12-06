@@ -107,53 +107,6 @@ final class Materials
 			holdings.inventory(itemId));
 	}
 
-	/** How many of the materials are fully owned. */
-	static int owned(List<Line> lines)
-	{
-		return (int) lines.stream().filter(l -> l.status() == Status.ALL).count();
-	}
-
-	/** The share of materials fully owned (1.0 when the part needs none). */
-	double ownedShare(List<Part.Need> needs, int times)
-	{
-		final List<Line> lines = lines(needs, times);
-		return lines.isEmpty() ? 1.0 : owned(lines) / (double) lines.size();
-	}
-
-	/** "n/m" for a row. */
-	String count(List<Part.Need> needs, int times)
-	{
-		final List<Line> lines = lines(needs, times);
-		return owned(lines) + "/" + lines.size();
-	}
-
-	/**
-	 * Every ready upgrade's materials added up, minus what you have: short items first (most short first), then the
-	 * rest. Shared materials add up across upgrades (the cannon and both hooks: 20 adamantite bars together).
-	 */
-	List<Line> shortForAll(List<Upgrade> upgrades)
-	{
-		final Map<Integer, Integer> total = new LinkedHashMap<>();
-		for (Upgrade u : upgrades)
-		{
-			if (u.state != Upgrade.State.READY)
-			{
-				continue;
-			}
-			for (Part.Need n : u.target.materials)
-			{
-				total.merge(n.itemId, n.quantity * u.count(), Integer::sum);
-			}
-		}
-		final List<Line> out = new ArrayList<>();
-		for (Map.Entry<Integer, Integer> e : total.entrySet())
-		{
-			out.add(line(e.getKey(), e.getValue()));
-		}
-		out.sort((a, b) -> Integer.compare(b.shortBy(), a.shortBy()));
-		return out;
-	}
-
 	/** The summary under a materials table: "get 150 more adamantite nails, then build" / "all in bank - ready to build". */
 	String verdict(List<Line> lines, boolean schematic)
 	{

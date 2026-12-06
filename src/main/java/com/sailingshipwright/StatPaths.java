@@ -20,7 +20,7 @@ final class StatPaths
 		/** How much, compared with what is built: "+30", "+25%", "+2t"; a second stat of the cell joins it ("cap +0.5"). */
 		final String amount;
 		final boolean ready;
-		/** "ready", or the level that unlocks it as the ladder writes it ("lvl 67", "lvl C75"). */
+		/** "upgrade", or the level that unlocks it as the ladder writes it ("lvl 67", "lvl C75"). */
 		final String when;
 
 		Step(Upgrade upgrade, Part tier, String amount, boolean ready, String when)
@@ -73,7 +73,7 @@ final class StatPaths
 			}
 			if (best != null)
 			{
-				ready.add(new Step(u, best, amount(u.current, best, kind, also), true, "ready"));
+				ready.add(new Step(u, best, amount(u.current, best, kind, also), true, "upgrade"));
 			}
 			// The first tier a level away that raises the stat beyond what can be built now.
 			final Part from = best != null ? best : u.current;

@@ -67,10 +67,13 @@ final class Boat
 	/** Each slot's part; absent = empty (no brazier). */
 	final Map<Slot, Part> parts;
 	final List<Hotspot> hotspots;
+	/** The Sailing level this type of boat needs to be bought (read from the game's boat table). */
+	final int levelRequired;
 
 	Boat(int slot, int type, String typeName, String name, String location, boolean aboard, boolean temporary,
-		Map<Slot, List<Part>> options, Map<Slot, Part> parts, List<Hotspot> hotspots)
+		Map<Slot, List<Part>> options, Map<Slot, Part> parts, List<Hotspot> hotspots, int levelRequired)
 	{
+		this.levelRequired = levelRequired;
 		this.slot = slot;
 		this.type = type;
 		this.typeName = typeName;

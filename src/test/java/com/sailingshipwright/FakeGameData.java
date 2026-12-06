@@ -11,6 +11,7 @@ import net.runelite.api.gameval.DBTableID.SailingBoat;
 import net.runelite.api.gameval.DBTableID.SailingBoatFacilityStats;
 import net.runelite.api.gameval.DBTableID.SailingBoatHotspot;
 import net.runelite.api.gameval.DBTableID.SailingBoatNameOptions;
+import net.runelite.api.gameval.DBTableID.SailingBtTrialCore;
 import net.runelite.api.gameval.DBTableID.SailingCombatFacility;
 import net.runelite.api.gameval.DBTableID.SailingDock;
 import net.runelite.api.gameval.VarbitID;
@@ -284,7 +285,25 @@ final class FakeGameData implements GameData
 		g.buildFacilities();
 		g.buildBoats();
 		g.buildFleet();
+		g.buildTrials();
 		return g;
+	}
+
+	/** The Barracuda Trials' names and reward items, as the game's table holds them (the Shark rank's are real materials). */
+	private void buildTrials()
+	{
+		final Object[][] trials = {
+			{SailingBtTrialCore.Row.SAILING_BT_TEMPOR_TANTRUM, "Tempor Tantrum", 9001, BARREL_STAND, 9003},
+			{SailingBtTrialCore.Row.SAILING_BT_JUBBLY_JIVE, "Jubbly Jive", 9004, WIND_MOTE, 9006},
+			{SailingBtTrialCore.Row.SAILING_BT_GWENITH_GLIDE, "Gwenith Glide", 9007, HEART_OF_ITHELL, 9009}};
+		for (Object[] t : trials)
+		{
+			final int row = row(SailingBtTrialCore.ID, (Integer) t[0]);
+			put(row, SailingBtTrialCore.COL_TRIAL_NAME, t[1]);
+			put(row, SailingBtTrialCore.COL_REWARD_SWORDFISH, t[2]);
+			put(row, SailingBtTrialCore.COL_REWARD_SHARK, t[3]);
+			put(row, SailingBtTrialCore.COL_REWARD_MARLIN, t[4]);
+		}
 	}
 
 	private void buildParts()
@@ -493,12 +512,13 @@ final class FakeGameData implements GameData
 		{3842, 6442, 3842, 6441, 3844, 6441, 3842, 6439, 3844, 6439, 3842, 6438, 3844, 6438, 3842, 6437, 3844, 6437,
 			3842, 6436, 3844, 6436, 3842, 6440, 3844, 6440}};
 
-	private void boatType(int row, int typeId, String name, int size, boolean temporary, List<Integer> spots)
+	private void boatType(int row, int typeId, String name, int size, boolean temporary, int level, List<Integer> spots)
 	{
 		row(166, row);
 		put(row, SailingBoat.COL_TYPE_ID, typeId);
 		put(row, SailingBoat.COL_NAME, name);
 		put(row, SailingBoat.COL_TEMPORARY_BOAT, temporary ? 1 : 0);
+		put(row, SailingBoat.COL_LEVEL_REQUIRED, level);
 		put(row, SailingBoat.COL_FACILITY_AMOUNT, spots.size());
 		put(row, SailingBoat.COL_HULL_OPTION, hulls.get(size).toArray());
 		put(row, SailingBoat.COL_SAIL_OPTION, sails.get(size).toArray());
@@ -533,23 +553,23 @@ final class FakeGameData implements GameData
 		raftAny.addAll(provisioning.subList(0, 2));
 		raftAny.addAll(movement.subList(0, 2));
 		raftAny.addAll(movement.subList(3, 5));
-		boatType(SailingBoat.Row.SAILING_BOAT_RAFT, Boat.RAFT, "Raft", 0, false, Collections.singletonList(hotspot(raftAny)));
+		boatType(SailingBoat.Row.SAILING_BOAT_RAFT, Boat.RAFT, "Raft", 0, false, 1, Collections.singletonList(hotspot(raftAny)));
 
 		// Skiff [fac] 2.2, front to back.
-		boatType(SailingBoat.Row.SAILING_BOAT_SKIFF, Boat.SKIFF, "Skiff", 1, false, Arrays.asList(
+		boatType(SailingBoat.Row.SAILING_BOAT_SKIFF, Boat.SKIFF, "Skiff", 1, false, 15, Arrays.asList(
 			hotspot(cargoHolds.get(1)), hotspot(one), hotspot(hookNet), hotspot(chums),
 			hotspot(chums, misc), hotspot(cannons, misc), hotspot(anchorMisc)));
 
 		// Sloop [fac] 2.3, front to back: 13 spots.
 		final List<Integer> cannonOnly = new ArrayList<>(cannons);
 		cannonOnly.add(ballistic);
-		boatType(SailingBoat.Row.SAILING_BOAT_SLOOP, Boat.SLOOP, "Sloop", 2, false, Arrays.asList(
+		boatType(SailingBoat.Row.SAILING_BOAT_SLOOP, Boat.SLOOP, "Sloop", 2, false, 50, Arrays.asList(
 			hotspot(cargoHolds.get(2)), hotspot(one), hotspot(hookNet), hotspot(hookNet),
 			hotspot(chums, misc), hotspot(chums, misc), hotspot(cannons, misc), hotspot(cannons, misc),
 			hotspot(cannonOnly), hotspot(cannonOnly), hotspot(misc), hotspot(misc), hotspot(anchorMisc)));
 
 		// Will and Anne's boat: a quest boat, COL_TEMPORARY_BOAT = 1 [api] 1a.
-		boatType(SailingBoat.Row.SAILING_BOAT_WILL_ANNE, 3, "Will and Anne's boat", 1, true, Collections.emptyList());
+		boatType(SailingBoat.Row.SAILING_BOAT_WILL_ANNE, 3, "Will and Anne's boat", 1, true, 1, Collections.emptyList());
 
 		// Name words (SailingBoatNameOptions; value v = option v-1, 0 = the default).
 		row(187, SailingBoatNameOptions.Row.SAILING_BOAT_NAME_PREFIX_OPTIONS);

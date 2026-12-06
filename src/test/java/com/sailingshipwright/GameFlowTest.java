@@ -192,7 +192,7 @@ public class GameFlowTest
 		}
 	}
 
-	/** Selects a card in the panel ("U:A", "S:9"), as a click on its callout does. */
+	/** Opens a part's row in the panel ("U:A"), as a click on its callout does. */
 	private void show(String selection)
 	{
 		settle();
@@ -261,9 +261,14 @@ public class GameFlowTest
 		assertEquals("aboard now", m.boats.get(0).boat.location);
 		assertEquals("The Pandemonium", m.boats.get(1).boat.location);
 		assertEquals(0, m.defaultIndex);
-		assertEquals(6, m.boats.get(0).readyCount());
-		assertEquals(2, m.boats.get(1).readyCount());
+		// What can be built now: the road's "n ready", which the tabs count too (a wanted facility a free spot takes counts).
+		assertEquals(7, m.boats.get(0).readyCount());
+		assertEquals(3, m.boats.get(1).readyCount());
 		assertEquals(4, m.boats.get(2).readyCount());
+		for (PanelModel.BoatView v : m.boats)
+		{
+			assertEquals(v.road.now.size(), v.readyCount());
+		}
 	}
 
 	@Test
@@ -362,26 +367,30 @@ public class GameFlowTest
 
 	// ---- The inventory check (the box button): frozen 2026-12-04.
 
-	/** The adamant cannon offered at the sloop's free spot 9: 4 camphor planks, 16 adamantite nails, 8 adamantite bars. */
-	private Part cannon(PanelModel m)
+	/** The sloop's row for the adamant cannon over its steel one at spot 9: 4 camphor planks, 16 adamantite nails, 8 bars. */
+	private Recommend.Row cannonRow(PanelModel m)
 	{
-		final PanelModel.BoatView sloop = boat(m, Boat.SLOOP);
-		for (HotspotAdvisor.Option o : sloop.freeOptions.get(sloop.boat.hotspots.get(9).index))
+		for (Recommend.Row r : boat(m, Boat.SLOOP).road.now)
 		{
-			if (o.part.name.equals("Adamant cannon"))
+			if (r.part.name.equals("Adamant cannon"))
 			{
-				return o.part;
+				return r;
 			}
 		}
-		throw new AssertionError("no adamant cannon at spot 9");
+		throw new AssertionError("no adamant cannon row");
 	}
 
-	/** The key of that cannon's box button, its spot's card selected in the panel as it is when the button is clicked. */
+	private Part cannon(PanelModel m)
+	{
+		return cannonRow(m).part;
+	}
+
+	/** The key of that cannon's check, its row opened in the panel as it is when the button is clicked. */
 	private String cannonKey(PanelModel m)
 	{
-		final PanelModel.BoatView sloop = boat(m, Boat.SLOOP);
-		show("S:" + sloop.boat.hotspots.get(9).index);
-		return PanelModel.key(sloop.boat, sloop.boat.hotspots.get(9).index, cannon(m));
+		final Recommend.Row row = cannonRow(m);
+		show("U:" + row.tag);
+		return row.gatherKey;
 	}
 
 	private void openBank(int... idQty)
@@ -510,10 +519,117 @@ public class GameFlowTest
 		toggle(cannonKey(m));
 		assertNotNull(plugin.gatherState());
 
-		final int spotRow = Rows.ints(game.field(SailingBoat.Row.SAILING_BOAT_SLOOP, SailingBoat.COL_HOTSPOT, 3))[9];
-		varbit(BoatVarbits.HOTSPOT[0][9], indexOf(Rows.ints(game.field(spotRow, SailingBoatHotspot.COL_OPTION, 0)), cannon.row) + 1);
+		final int spotRow = Rows.ints(game.field(SailingBoat.Row.SAILING_BOAT_SLOOP, SailingBoat.COL_HOTSPOT, 3))[8];
+		varbit(BoatVarbits.HOTSPOT[0][8], indexOf(Rows.ints(game.field(spotRow, SailingBoatHotspot.COL_OPTION, 0)), cannon.row) + 1);
 		assertNull("built: the button goes out", tick().gather);
 		assertNull(plugin.gatherState());
+	}
+
+	/** Reads a value on the Swing thread, after everything already waiting there. */
+	private <T> T onPanelValue(java.util.function.Supplier<T> read)
+	{
+		final AtomicReference<T> value = new AtomicReference<>();
+		onPanel(() -> value.set(read.get()));
+		return value.get();
+	}
+
+	/** A click on the list's row for a part, as the mouse does it (the view is laid out first; every row is on the page). */
+	private void clickBoxRow(String partName)
+	{
+		onPanel(() ->
+		{
+			view.setSize(225, 2400);
+			view.getPreferredSize();
+			for (Ink.Region r : view.regions())
+			{
+				if (r.click != null && r.tip == null && r.card == null && !r.wiki.isEmpty() && r.wiki.get(0).equals(partName)
+					&& r.bounds.height >= Math.round(BuildList.STOP) - 2)
+				{
+					r.click.run();
+					return;
+				}
+			}
+			throw new AssertionError("no row for " + partName);
+		});
+	}
+
+	@Test
+	public void aRoadRowOpenedAndLitFiltersTheBankAndBuildingThePartClosesTheRowAndItsCheck()
+	{
+		// t31, the road's way: the row of the sloop's adamant cannon, opened as a click on it opens it.
+		state(GameState.LOGGED_IN);
+		final PanelModel m = tick();
+		final Recommend.Row row = cannonRow(m);
+		settle();
+		clickBoxRow(row.part.name);
+		assertEquals(row.id(), onPanelValue(view::openRowId));
+		toggle(row.gatherKey);
+		assertEquals(row.gatherKey, plugin.lastModel().gather.key);
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		final ArgumentCaptor<BankTag> tag = ArgumentCaptor.forClass(BankTag.class);
+		Mockito.verify(tagManager).registerTag(eq(SailingShipwrightPlugin.BANK_TAG), tag.capture());
+		Mockito.verify(bankTags).openBankTag(SailingShipwrightPlugin.BANK_TAG, BankTagsService.OPTION_NO_LAYOUT);
+		assertTrue("the part's materials show in the bank", tag.getValue().contains(FakeGameData.ADAMANTITE_NAILS));
+		assertFalse(tag.getValue().contains(FakeGameData.SWAMP_TAR));
+
+		final int spotRow = Rows.ints(game.field(SailingBoat.Row.SAILING_BOAT_SLOOP, SailingBoat.COL_HOTSPOT, 3))[8];
+		varbit(BoatVarbits.HOTSPOT[0][8], indexOf(Rows.ints(game.field(spotRow, SailingBoatHotspot.COL_OPTION, 0)), row.part.row) + 1);
+		assertNull("built: the check goes out", tick().gather);
+		assertNull(plugin.gatherState());
+		assertNull("and its row is no longer open", onPanelValue(view::openRowId));
+	}
+
+	@Test
+	public void aFreeSpotsOptionOpenedAndLitFiltersTheBankAndBuildingItClosesTheAnswerAndItsCheck()
+	{
+		// t31, the free spot's way: a facility that is not built yet, opened from the list of what fits the spot.
+		state(GameState.LOGGED_IN);
+		final PanelModel m = tick();
+		final PanelModel.BoatView skiff = boat(m, Boat.SKIFF);
+		int spot = -1;
+		Recommend.Row option = null;
+		for (Map.Entry<Integer, java.util.List<Recommend.Row>> e : skiff.spotRows.entrySet())
+		{
+			for (Recommend.Row r : e.getValue())
+			{
+				if (option == null && r.ready && !r.part.materials.isEmpty())
+				{
+					option = r;
+					spot = e.getKey();
+				}
+			}
+		}
+		assertNotNull("a free spot takes something that can be built", option);
+		final int index = m.boats.indexOf(skiff);
+		final int tapped = spot;
+		settle();
+		onPanel(() ->
+		{
+			view.setSize(225, 2400);
+			view.selectBoat(index);
+			view.select("S:" + tapped);
+		});
+		clickBoxRow(option.part.name);
+		assertEquals(option.id(), onPanelValue(view::openRowId));
+		toggle(option.gatherKey);
+		assertEquals(option.gatherKey, plugin.lastModel().gather.key);
+		assertEquals(option.part.name, plugin.gatherState().partName);
+
+		final int material = option.part.materials.get(0).itemId;
+		openBank(material, 500);
+		tick();
+		final ArgumentCaptor<BankTag> tag = ArgumentCaptor.forClass(BankTag.class);
+		Mockito.verify(tagManager).registerTag(eq(SailingShipwrightPlugin.BANK_TAG), tag.capture());
+		Mockito.verify(bankTags).openBankTag(SailingShipwrightPlugin.BANK_TAG, BankTagsService.OPTION_NO_LAYOUT);
+		assertTrue(tag.getValue().contains(material));
+
+		final int spotRow = Rows.ints(game.field(SailingBoat.Row.SAILING_BOAT_SKIFF, SailingBoat.COL_HOTSPOT, 3))[spot];
+		varbit(BoatVarbits.HOTSPOT[skiff.boat.slot - 1][spot],
+			indexOf(Rows.ints(game.field(spotRow, SailingBoatHotspot.COL_OPTION, 0)), option.part.row) + 1);
+		assertNull("built: the check goes out", tick().gather);
+		assertNull(plugin.gatherState());
+		assertNull("and the answer is closed", onPanelValue(view::openRowId));
 	}
 
 	@Test
@@ -678,10 +794,69 @@ public class GameFlowTest
 		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
 		tick();
 		assertNotNull(plugin.gatherState());
-		bankWindow = null;
-		tick();
-		assertNotNull("the bank closed again: still live", plugin.gatherState());
 		assertEquals(key, plugin.lastModel().gather.key);
+	}
+
+	private void closeBankWindow(int groupId)
+	{
+		bankWindow = null;
+		plugin.onWidgetClosed(new WidgetClosed(groupId, 0, true));
+	}
+
+	@Test
+	public void closingTheBankTurnsTheCheckOffAndTheNextOpeningIsNotFiltered()
+	{
+		// Changed 2026-12-06 at the user's request: closing the bank ends the check (it replaces "live whenever lit"
+		// for the bank's closing only).
+		state(GameState.LOGGED_IN);
+		toggle(cannonKey(tick()));
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		final WidgetLoaded opened = new WidgetLoaded();
+		opened.setGroupId(InterfaceID.BANKMAIN);
+		plugin.onWidgetLoaded(opened);
+		tick();
+		Mockito.verify(bankTags, Mockito.times(1)).openBankTag(anyString(), anyInt());
+		assertNotNull(plugin.gatherState());
+
+		Mockito.when(bankTags.getActiveTag()).thenReturn(SailingShipwrightPlugin.BANK_TAG);
+		closeBankWindow(InterfaceID.BANKMAIN);
+		assertNull("the overlays read this: nothing to draw", plugin.gatherState());
+		assertNull("the panel's button shows unlit", plugin.lastModel().gather);
+		tick();
+		assertNull(plugin.gatherState());
+
+		// Bank Tags reopens the tab it remembers: ours is closed at once, and nothing is filtered again.
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		plugin.onWidgetLoaded(opened);
+		tick();
+		Mockito.verify(bankTags, Mockito.atLeastOnce()).closeBankTag();
+		Mockito.verify(bankTags, Mockito.times(1)).openBankTag(anyString(), anyInt());
+		assertNull(plugin.gatherState());
+	}
+
+	@Test
+	public void aCheckLitAwayFromTheBankStaysOnUntilTheNextBankCloses()
+	{
+		state(GameState.LOGGED_IN);
+		toggle(cannonKey(tick()));
+		tick();
+		assertNotNull(plugin.gatherState());
+		openBank(FakeGameData.ADAMANTITE_NAILS, 420);
+		tick();
+		assertNotNull("opening the bank does not end it", plugin.gatherState());
+		closeBankWindow(InterfaceID.BANKMAIN);
+		assertNull(plugin.gatherState());
+	}
+
+	@Test
+	public void theGroupStorageClosingDoesNotTurnTheCheckOff()
+	{
+		state(GameState.LOGGED_IN);
+		toggle(cannonKey(tick()));
+		tick();
+		closeBankWindow(InterfaceID.SHARED_BANK);
+		assertNotNull(plugin.gatherState());
+		assertNotNull(plugin.lastModel().gather);
 	}
 
 	@Test

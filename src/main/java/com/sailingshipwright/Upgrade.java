@@ -37,17 +37,10 @@ final class Upgrade
 	final List<StatDelta.Change> changes;
 	/** Every tier of this part, in the game's order (the ladder); {@code current} and {@code target} are among them. */
 	final List<Part> tiers;
-	/**
-	 * true when {@code target} is a tier the player picked on the ladder, not the one the plugin proposes
-	 * ({@link Ladder#ahead}): the card then compares the built tier with it.
-	 */
-	final boolean ahead;
-
 	Upgrade(String tag, String title, Slot slot, List<Integer> hotspots, Part current, Part target, Part next,
-		State state, List<StatDelta.Change> changes, List<Part> tiers, boolean ahead)
+		State state, List<StatDelta.Change> changes, List<Part> tiers)
 	{
 		this.tiers = Collections.unmodifiableList(tiers);
-		this.ahead = ahead;
 		this.tag = tag;
 		this.title = title;
 		this.slot = slot;
@@ -65,18 +58,6 @@ final class Upgrade
 		return Math.max(1, hotspots.size());
 	}
 
-	boolean isCargo()
-	{
-		return slot == null && current != null && Families.CARGO.equals(current.family());
-	}
-
-	/** "Sailing 72, 2 to go" (or Construction) for a LOCKED or MAX upgrade's next tier; "" otherwise. */
-	String lockText(Levels levels)
-	{
-		final Part p = state == State.LOCKED ? target : next;
-		return p == null ? "" : lockText(p, levels);
-	}
-
 	/** The level a part still needs: the skill furthest short, "Sailing 72, 2 to go"; "" when both are met. */
 	static String lockText(Part p, Levels levels)
 	{
@@ -89,12 +70,5 @@ final class Upgrade
 		return sGap >= cGap
 			? "Sailing " + p.sailing + ", " + sGap + " to go"
 			: "Construction " + p.construction + ", " + cGap + " to go";
-	}
-
-	/** The one-line effect for a row. */
-	String summary()
-	{
-		final Part p = target != null ? target : next;
-		return p == null ? "" : Wording.summary(changes, p);
 	}
 }

@@ -8,7 +8,6 @@ import org.junit.Before;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -139,7 +138,7 @@ public class LogicTest
 		assertEquals(Upgrade.State.LOCKED, u.state);
 		assertEquals("Mithril helm", u.current.name);
 		assertEquals("Adamant helm", u.target.name);
-		assertEquals("Sailing 72, 2 to go", u.lockText(LEVELS));
+		assertEquals("Sailing 72, 2 to go", Upgrade.lockText(u.target, LEVELS));
 		assertTrue(hasWords(u, "immune to tangled kelp"));
 	}
 
@@ -237,7 +236,7 @@ public class LogicTest
 		final Upgrade keel = upgrade(UpgradeFinder.forBoat(boat(Boat.SLOOP), new Levels(70, 60)), "C");
 		assertEquals(Upgrade.State.LOCKED, keel.state);
 		assertEquals("Adamant keel", keel.target.name);
-		assertEquals("Construction 62, 2 to go", keel.lockText(new Levels(70, 60)));
+		assertEquals("Construction 62, 2 to go", Upgrade.lockText(keel.target, new Levels(70, 60)));
 	}
 
 	@Test
@@ -261,29 +260,25 @@ public class LogicTest
 		assertEquals(5, by.get(FakeGameData.LEAD_BAR).need);
 		assertEquals(9, by.get(FakeGameData.LEAD_BAR).have);
 		assertEquals(Materials.Status.ALL, by.get(FakeGameData.LEAD_BAR).status());
-		assertEquals("3/4", m.count(hull.target.materials, 1));
+		assertEquals("three of the four are fully owned", 3, lines.stream().filter(l -> l.status() == Materials.Status.ALL).count());
 		assertEquals("get 150 more adamantite nails, then build", m.verdict(lines, false));
 	}
 
 	@Test
-	public void t16ShortForAllAddsSharedMaterials()
+	public void t16HooksAreJoinedAndTheirMaterialsCountTwice()
 	{
 		final List<Upgrade> ups = UpgradeFinder.forBoat(boat(Boat.SLOOP), LEVELS);
 		final Materials m = materials(FakeGameData.exampleHoldings());
-		final Materials.Line bars = m.shortForAll(ups).stream()
-			.filter(l -> l.itemId == FakeGameData.ADAMANTITE_BAR).findFirst().orElseThrow(AssertionError::new);
-		assertEquals(20, bars.need);
-		assertEquals(12, bars.have);
-		assertEquals(8, bars.shortBy());
-		final Upgrade cannon = ups.stream().filter(u -> "CANNON".equals(u.title)).findFirst().orElseThrow(AssertionError::new);
 		final Upgrade hooks = ups.stream().filter(u -> u.title.startsWith("HOOKS")).findFirst().orElseThrow(AssertionError::new);
 		assertEquals("3·4", hooks.tag);
 		assertEquals(2, hooks.count());
-		for (Upgrade u : new Upgrade[]{cannon, hooks})
-		{
-			assertTrue(m.lines(u.target.materials, u.count()).stream()
-				.filter(l -> l.itemId == FakeGameData.ADAMANTITE_BAR).allMatch(l -> l.shortBy() == 0));
-		}
+		final Upgrade cannon = ups.stream().filter(u -> "CANNON".equals(u.title)).findFirst().orElseThrow(AssertionError::new);
+		// Both hooks and the cannon take adamantite bars: 20 in all, 12 in hand, so the bars are short on the second part.
+		final int need = m.lines(hooks.target.materials, hooks.count()).stream()
+			.filter(l -> l.itemId == FakeGameData.ADAMANTITE_BAR).mapToInt(l -> l.need).sum()
+			+ m.lines(cannon.target.materials, cannon.count()).stream()
+			.filter(l -> l.itemId == FakeGameData.ADAMANTITE_BAR).mapToInt(l -> l.need).sum();
+		assertEquals(20, need);
 	}
 
 	@Test
@@ -310,19 +305,22 @@ public class LogicTest
 	}
 
 	@Test
-	public void t19BestPickForTheCannonSpot()
+	public void t19TheCannonSpotsOptionsAndWhatIsInHandOfEach()
 	{
 		final Boat sloop = boat(Boat.SLOOP);
 		final List<HotspotAdvisor.Option> options = HotspotAdvisor.options(sloop, sloop.hotspots.get(9), LEVELS, true);
 		final Materials m = materials(FakeGameData.exampleHoldings());
-		final HotspotAdvisor.Option best = HotspotAdvisor.bestPick(options, m);
-		assertNotNull(best);
-		assertEquals("Adamant cannon", best.part.name);
-		assertEquals("2nd", best.ordinal);
-		assertEquals("3/3", m.count(best.part.materials, 1));
+		final HotspotAdvisor.Option cannon = options.stream().filter(o -> o.part.name.equals("Adamant cannon"))
+			.findFirst().orElseThrow(AssertionError::new);
+		assertEquals("2nd", cannon.ordinal);
+		final List<Materials.Line> cannonLines = m.lines(cannon.part.materials, 1);
+		assertEquals("all three materials are in hand", cannonLines.size(),
+			cannonLines.stream().filter(l -> l.status() == Materials.Status.ALL).count());
 		final HotspotAdvisor.Option ba = options.stream().filter(o -> o.part.name.equals("Ballistic attractor"))
 			.findFirst().orElseThrow(AssertionError::new);
-		assertEquals("4/5", m.count(ba.part.materials, 1));
+		final List<Materials.Line> baLines = m.lines(ba.part.materials, 1);
+		assertEquals(5, baLines.size());
+		assertEquals("four of the five", 4, baLines.stream().filter(l -> l.status() == Materials.Status.ALL).count());
 	}
 
 	@Test

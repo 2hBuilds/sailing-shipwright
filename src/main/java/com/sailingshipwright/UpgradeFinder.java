@@ -38,21 +38,21 @@ final class UpgradeFinder
 			final Part target = tiers.get(best);
 			final Part next = best + 1 < tiers.size() ? tiers.get(best + 1) : null;
 			return new Upgrade(tag, title, slot, hotspots, current, target, next, Upgrade.State.READY,
-				StatDelta.between(current, target), tiers, false);
+				StatDelta.between(current, target), tiers);
 		}
 		if (at + 1 >= tiers.size())
 		{
 			return new Upgrade(tag, title, slot, hotspots, current, null, null, Upgrade.State.TOP, Collections.emptyList(),
-				tiers, false);
+				tiers);
 		}
 		final Part next = tiers.get(at + 1);
 		if (gap(next, levels) <= SOON)
 		{
 			return new Upgrade(tag, title, slot, hotspots, current, next, null, Upgrade.State.LOCKED,
-				StatDelta.between(current, next), tiers, false);
+				StatDelta.between(current, next), tiers);
 		}
 		return new Upgrade(tag, title, slot, hotspots, current, null, next, Upgrade.State.MAX, Collections.emptyList(),
-			tiers, false);
+			tiers);
 	}
 
 	/** The most levels a part is away in either skill (0 when buildable). */

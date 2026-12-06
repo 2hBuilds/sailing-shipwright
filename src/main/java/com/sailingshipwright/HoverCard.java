@@ -93,14 +93,16 @@ final class HoverCard
 		final Font bold = FontManager.getRunescapeBoldFont();
 		final Font plain = FontManager.getRunescapeFont();
 		final Font small = FontManager.getRunescapeSmallFont();
-		final int w = Math.min(width - 4, 205);
-		final int inner = w - 2 * PAD;
 		final boolean picture = c.picture != null;
 		final int textX = picture ? PAD + PICTURE_W + 6 : PAD;
+		final int w = widthFor(g, c, bold, plain, small, textX, width);
+		final int inner = w - 2 * PAD;
 		final List<String> title = wrap(g, c.title, bold, w - textX - PAD);
+		final List<String> subtitle = c.subtitle.isEmpty() ? Collections.emptyList() : wrap(g, c.subtitle, small, w - textX - PAD);
 		final List<String> description = c.description.isEmpty() ? Collections.emptyList() : wrap(g, c.description, small, inner);
+		final List<String> hint = c.hint.isEmpty() ? Collections.emptyList() : wrap(g, c.hint, small, inner);
 
-		int h = PAD + Math.max(picture ? PICTURE_H : 0, title.size() * LINE + (c.subtitle.isEmpty() ? 0 : 13)) + 4;
+		int h = PAD + Math.max(picture ? PICTURE_H : 0, title.size() * LINE + (subtitle.isEmpty() ? 0 : 2 + subtitle.size() * 11)) + 4;
 		if (!c.rows.isEmpty())
 		{
 			h += 4 + c.rows.size() * LINE;
@@ -109,9 +111,9 @@ final class HoverCard
 		{
 			h += 4 + description.size() * 12;
 		}
-		if (!c.hint.isEmpty())
+		if (!hint.isEmpty())
 		{
-			h += 7 + 13;
+			h += 7 + hint.size() * 11;
 		}
 		h += PAD - 2;
 
@@ -139,10 +141,14 @@ final class HoverCard
 			shadow(g, line, bold, Color.WHITE, x + textX, ty + 12);
 			ty += LINE;
 		}
-		if (!c.subtitle.isEmpty())
+		if (!subtitle.isEmpty())
 		{
-			shadow(g, c.subtitle, small, LABEL, x + textX, ty + 9);
-			ty += 13;
+			ty += 2;
+			for (String line : subtitle)
+			{
+				shadow(g, line, small, LABEL, x + textX, ty + 9);
+				ty += 11;
+			}
 		}
 		yy = Math.max(yy + (picture ? PICTURE_H : 0), ty) + 4;
 		if (!c.rows.isEmpty())
@@ -166,13 +172,47 @@ final class HoverCard
 				yy += 12;
 			}
 		}
-		if (!c.hint.isEmpty())
+		if (!hint.isEmpty())
 		{
 			yy += 3;
 			rule(g, x, yy, w);
 			yy += 4;
-			shadow(g, c.hint, small, HINT, x + PAD, yy + 10);
+			for (String line : hint)
+			{
+				shadow(g, line, small, HINT, x + PAD, yy + 10);
+				yy += 11;
+			}
 		}
+	}
+
+	/**
+	 * The card's width: its widest line (the title, the subtitle, a row's label and value, the hint, and a
+	 * description up to 205), never under 130 and never wider than the panel. A line that is still wider wraps.
+	 */
+	private static int widthFor(Graphics2D g, Content c, Font bold, Font plain, Font small, int textX, int panel)
+	{
+		final FontMetrics b = g.getFontMetrics(bold);
+		final FontMetrics p = g.getFontMetrics(plain);
+		final FontMetrics s = g.getFontMetrics(small);
+		int need = 130;
+		need = Math.max(need, textX + b.stringWidth(c.title) + PAD);
+		if (!c.subtitle.isEmpty())
+		{
+			need = Math.max(need, textX + s.stringWidth(c.subtitle) + PAD);
+		}
+		for (Object[] r : c.rows)
+		{
+			need = Math.max(need, 2 * PAD + 12 + p.stringWidth((String) r[0]) + p.stringWidth((String) r[1]));
+		}
+		if (!c.description.isEmpty())
+		{
+			need = Math.max(need, Math.min(205, 2 * PAD + s.stringWidth(c.description)));
+		}
+		if (!c.hint.isEmpty())
+		{
+			need = Math.max(need, 2 * PAD + s.stringWidth(c.hint));
+		}
+		return Math.min(panel - 4, need);
 	}
 
 	private static void rule(Graphics2D g, int x, int y, int w)

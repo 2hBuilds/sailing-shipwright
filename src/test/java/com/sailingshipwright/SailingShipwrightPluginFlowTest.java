@@ -10,14 +10,22 @@ import net.runelite.client.plugins.banktags.TagManager;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.NavigationButton;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import javax.swing.SwingUtilities;
+import net.runelite.client.events.ConfigChanged;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -32,6 +40,7 @@ public class SailingShipwrightPluginFlowTest
 	private Client client;
 	private ItemManager itemManager;
 	private SailingShipwrightPlugin plugin;
+	private SailingShipwrightConfig.SidebarIcon chosen = SailingShipwrightConfig.SidebarIcon.BOAT_AND_COIN;
 
 	@Before
 	public void setUp()
@@ -68,6 +77,11 @@ public class SailingShipwrightPluginFlowTest
 			binder.bind(TagManager.class).toInstance(Mockito.mock(TagManager.class));
 			binder.bind(SailingShipwrightConfig.class).toInstance(new SailingShipwrightConfig()
 			{
+				@Override
+				public SidebarIcon sidebarIcon()
+				{
+					return chosen;
+				}
 			});
 		}).injectMembers(plugin);
 	}
@@ -111,5 +125,77 @@ public class SailingShipwrightPluginFlowTest
 		plugin.startUp();
 		plugin.shutDown();
 		verifyNoInteractions(client, itemManager);
+	}
+
+	/** Delivers a ConfigChanged for the sidebar icon on the Swing thread and waits until it has been handled. */
+	private void changeIcon(SailingShipwrightConfig.SidebarIcon value) throws InterruptedException
+	{
+		chosen = value;
+		final ConfigChanged event = new ConfigChanged();
+		event.setGroup(SailingShipwrightConfig.GROUP);
+		event.setKey(SailingShipwrightConfig.SIDEBAR_ICON);
+		final CountDownLatch done = new CountDownLatch(1);
+		SwingUtilities.invokeLater(() ->
+		{
+			plugin.onConfigChanged(event);
+			done.countDown();
+		});
+		assertTrue(done.await(10, TimeUnit.SECONDS));
+		// A task queued behind the handler on the Swing thread runs after anything the handler queued.
+		final CountDownLatch after = new CountDownLatch(1);
+		SwingUtilities.invokeLater(after::countDown);
+		assertTrue(after.await(10, TimeUnit.SECONDS));
+	}
+
+	@Test
+	public void changingTheSidebarIconSwapsTheButton() throws InterruptedException
+	{
+		plugin.startUp();
+		final ArgumentCaptor<NavigationButton> added = ArgumentCaptor.forClass(NavigationButton.class);
+		verify(clientToolbar).addNavigation(added.capture());
+		final NavigationButton first = added.getValue();
+
+		changeIcon(SailingShipwrightConfig.SidebarIcon.BOAT);
+		verify(clientToolbar).removeNavigation(first);
+		final ArgumentCaptor<NavigationButton> again = ArgumentCaptor.forClass(NavigationButton.class);
+		verify(clientToolbar, times(2)).addNavigation(again.capture());
+		final NavigationButton second = again.getAllValues().get(1);
+		assertNotSame(first, second);
+		assertNotNull(second.getPanel());
+		assertSame(first.getPanel(), second.getPanel());
+		// The panel was not showing, so nothing is opened.
+		verify(clientToolbar, never()).openPanel(any(NavigationButton.class));
+
+		plugin.shutDown();
+		verify(clientToolbar).removeNavigation(second);
+	}
+
+	@Test
+	public void writingTheSameIconAgainChangesNothing() throws InterruptedException
+	{
+		plugin.startUp();
+		changeIcon(SailingShipwrightConfig.SidebarIcon.BOAT_AND_COIN);
+		verify(clientToolbar, times(1)).addNavigation(any(NavigationButton.class));
+		verify(clientToolbar, never()).removeNavigation(any(NavigationButton.class));
+	}
+
+	@Test
+	public void nothingIsSwappedAfterShutDown() throws InterruptedException
+	{
+		plugin.startUp();
+		plugin.shutDown();
+		changeIcon(SailingShipwrightConfig.SidebarIcon.BOAT);
+		verify(clientToolbar, times(1)).addNavigation(any(NavigationButton.class));
+		verify(clientToolbar, times(1)).removeNavigation(any(NavigationButton.class));
+	}
+
+	@Test
+	public void startingUpWithBoatOnlyAddsTheBoatOnlyButton()
+	{
+		chosen = SailingShipwrightConfig.SidebarIcon.BOAT;
+		plugin.startUp();
+		final ArgumentCaptor<NavigationButton> added = ArgumentCaptor.forClass(NavigationButton.class);
+		verify(clientToolbar).addNavigation(added.capture());
+		assertEquals(NavIcon.create(SailingShipwrightConfig.SidebarIcon.BOAT).getRGB(4, 4), added.getValue().getIcon().getRGB(4, 4));
 	}
 }

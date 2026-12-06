@@ -99,6 +99,19 @@ public class BoxButtonTipTest
 		return count;
 	}
 
+	/** The first upgrade of the sloop that can be built now and has materials. */
+	private Upgrade readyUpgrade()
+	{
+		for (Upgrade u : model(null).boats.get(0).upgrades)
+		{
+			if (u.state == Upgrade.State.READY && !u.target.materials.isEmpty())
+			{
+				return u;
+			}
+		}
+		throw new AssertionError("no ready upgrade");
+	}
+
 	private Ink.Region tipRegion()
 	{
 		for (Ink.Region r : view.regions())
@@ -163,10 +176,11 @@ public class BoxButtonTipTest
 			}, asked::add);
 			view.setSize(WIDTH, HEIGHT);
 			view.setModel(model(null));
+			view.select("U:" + readyUpgrade().tag);
 			tipPixels();
 			button = tipRegion();
 		});
-		assertNotNull("the selected card has a box button", button);
+		assertNotNull("the opened row has a check button", button);
 		onButton = new Point(Math.round((button.bounds.x + button.bounds.width / 2f) * ShipwrightView.DEFAULT_ZOOM),
 			Math.round((button.bounds.y + button.bounds.height / 2f) * ShipwrightView.DEFAULT_ZOOM));
 	}
@@ -230,16 +244,7 @@ public class BoxButtonTipTest
 
 		// Lit, it says it is on and how it goes off.
 		final PanelModel.BoatView sloop = model(null).boats.get(0);
-		Upgrade selected = null;
-		for (Upgrade u : sloop.upgrades)
-		{
-			if (u.state == Upgrade.State.READY)
-			{
-				selected = u;
-				break;
-			}
-		}
-		assertNotNull(selected);
+		final Upgrade selected = readyUpgrade();
 		final String key = PanelModel.key(sloop.boat, selected);
 		final Ink.Region[] lit = new Ink.Region[1];
 		onPanel(() ->
@@ -248,8 +253,8 @@ public class BoxButtonTipTest
 			tipPixels();
 			lit[0] = tipRegion();
 		});
-		assertTrue("the lit card is the one shown", asked.isEmpty());
+		assertTrue("the lit row is the one open", asked.isEmpty());
 		assertEquals("Inventory check: on", lit[0].tip.title);
-		assertEquals("Click to turn it off. Selecting another part turns it off too.", lit[0].tip.description);
+		assertEquals("Click to turn it off. Closing this row or the bank turns it off too.", lit[0].tip.description);
 	}
 }

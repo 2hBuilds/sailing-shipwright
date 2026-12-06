@@ -17,12 +17,13 @@ public interface SailingShipwrightConfig extends Config
 	String GROUP = "sailing-shipwright";
 
 	String SHOW_LOCKED = "showLocked";
-	String MATERIALS_IN_ROWS = "materialsInRows";
+	String HIDE_DRAWINGS = "hideDrawings";
 	String COUNT_INVENTORY = "countInventory";
 	String HIDE_QUEST_BOATS = "hideQuestBoats";
 	String WIKI_ON_RIGHT_CLICK = "wikiOnRightClick";
 	String TEXT_SIZE = "textSize";
 	String FILTER_BANK = "filterBank";
+	String SIDEBAR_ICON = "sidebarIcon";
 
 	@ConfigItem(
 		keyName = SHOW_LOCKED,
@@ -36,12 +37,12 @@ public interface SailingShipwrightConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = MATERIALS_IN_ROWS,
-		name = "Materials in every row",
-		description = "Show the have/need count on every upgrade row, not only in the selected card.",
+		keyName = HIDE_DRAWINGS,
+		name = "Hide boat drawings",
+		description = "Hides the boat's two drawings so the list below gets their room.",
 		position = 2
 	)
-	default boolean materialsInRows()
+	default boolean hideDrawings()
 	{
 		return false;
 	}
@@ -79,7 +80,7 @@ public interface SailingShipwrightConfig extends Config
 		return true;
 	}
 
-	@Range(min = 75, max = 150)
+	@Range(min = 75, max = 200)
 	@Units(Units.PERCENT)
 	@ConfigItem(
 		keyName = TEXT_SIZE,
@@ -89,7 +90,7 @@ public interface SailingShipwrightConfig extends Config
 	)
 	default int textSize()
 	{
-		return 125;
+		return 150;
 	}
 
 	@ConfigItem(
@@ -101,5 +102,36 @@ public interface SailingShipwrightConfig extends Config
 	default boolean filterBank()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = SIDEBAR_ICON,
+		name = "Sidebar icon",
+		description = "The picture on the sidebar button.",
+		position = 8
+	)
+	default SidebarIcon sidebarIcon()
+	{
+		return SidebarIcon.BOAT_AND_COIN;
+	}
+
+	/** The pictures the sidebar button can show; each is shown as its words. */
+	enum SidebarIcon
+	{
+		BOAT_AND_COIN("Boat with 2h coin"),
+		BOAT("Boat only");
+
+		private final String words;
+
+		SidebarIcon(String words)
+		{
+			this.words = words;
+		}
+
+		@Override
+		public String toString()
+		{
+			return words;
+		}
 	}
 }

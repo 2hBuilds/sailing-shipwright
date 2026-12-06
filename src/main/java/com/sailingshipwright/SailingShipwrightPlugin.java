@@ -94,6 +94,8 @@ public class SailingShipwrightPlugin extends Plugin
 	private TagManager tagManager;
 
 	private NavigationButton navButton;
+	/** The picture the sidebar button shows now; null before start-up and after shut-down. */
+	private SailingShipwrightConfig.SidebarIcon shownIcon;
 	private SailingShipwrightPanel panel;
 	private GatherItemsOverlay itemsOverlay;
 	private GatherBoxOverlay boxOverlay;
@@ -145,14 +147,11 @@ public class SailingShipwrightPlugin extends Plugin
 		overlayManager.add(itemsOverlay);
 		overlayManager.add(boxOverlay);
 		tagManager.registerTag(BANK_TAG, this::isMaterial);
-		navButton = NavigationButton.builder()
-			.tooltip("2h Sailing Shipwright")
-			.icon(NavIcon.create())
-			.priority(NAV_PRIORITY)
-			.panel(panel)
-			.build();
+		shownIcon = config.sidebarIcon();
+		navButton = navigationButton(shownIcon);
 		clientToolbar.addNavigation(navButton);
 		applyTextSize();
+		applyHideDrawings();
 		dirty = true;
 		log.info("2h Sailing Shipwright {} started on RuneLite {}", Version.CURRENT, RuneLiteProperties.getVersion());
 	}
@@ -165,6 +164,7 @@ public class SailingShipwrightPlugin extends Plugin
 			clientToolbar.removeNavigation(navButton);
 			navButton = null;
 		}
+		shownIcon = null;
 		panel = null;
 		overlayManager.remove(itemsOverlay);
 		overlayManager.remove(boxOverlay);
@@ -172,12 +172,50 @@ public class SailingShipwrightPlugin extends Plugin
 		tagManager.unregisterTag(BANK_TAG);
 	}
 
+	/** The sidebar button, with the picture {@code icon} asks for. */
+	private NavigationButton navigationButton(SailingShipwrightConfig.SidebarIcon icon)
+	{
+		return NavigationButton.builder()
+			.tooltip("2h Sailing Shipwright")
+			.icon(NavIcon.create(icon))
+			.priority(NAV_PRIORITY)
+			.panel(panel)
+			.build();
+	}
+
+	/**
+	 * Shows the picture the "Sidebar icon" setting asks for (Swing thread). A button's icon cannot change, so a
+	 * different picture swaps the button; the settings menu is closed first. {@link IconSwap} queues the open after
+	 * the add, when the panel was showing, so our tab stays selected. Nothing is swapped when the picture would not
+	 * change, and nothing happens after {@code shutDown}, which has dropped the button.
+	 */
+	private void applyIcon()
+	{
+		if (navButton == null || panel == null)
+		{
+			return;
+		}
+		final SailingShipwrightConfig.SidebarIcon wanted = config.sidebarIcon();
+		if (wanted == shownIcon)
+		{
+			return;
+		}
+		final boolean wasShowing = panel.isShowing();
+		panel.closeMenu();
+		final NavigationButton old = navButton;
+		navButton = navigationButton(wanted);
+		shownIcon = wanted;
+		new IconSwap<NavigationButton>(clientToolbar::removeNavigation, clientToolbar::addNavigation,
+			clientToolbar::openPanel, () -> navButton, SwingUtilities::invokeLater)
+			.swap(old, navButton, wasShowing);
+	}
+
 	/** "Reset to default": every setting back to its default. */
 	private void resetSettings()
 	{
-		for (String key : new String[]{SailingShipwrightConfig.SHOW_LOCKED, SailingShipwrightConfig.MATERIALS_IN_ROWS,
+		for (String key : new String[]{SailingShipwrightConfig.SHOW_LOCKED, SailingShipwrightConfig.HIDE_DRAWINGS,
 			SailingShipwrightConfig.COUNT_INVENTORY, SailingShipwrightConfig.HIDE_QUEST_BOATS, SailingShipwrightConfig.WIKI_ON_RIGHT_CLICK,
-			SailingShipwrightConfig.TEXT_SIZE, SailingShipwrightConfig.FILTER_BANK})
+			SailingShipwrightConfig.TEXT_SIZE, SailingShipwrightConfig.FILTER_BANK, SailingShipwrightConfig.SIDEBAR_ICON})
 		{
 			configManager.unsetConfiguration(SailingShipwrightConfig.GROUP, key);
 		}
@@ -250,6 +288,14 @@ public class SailingShipwrightPlugin extends Plugin
 			{
 				applyTextSize();
 			}
+			else if (SailingShipwrightConfig.HIDE_DRAWINGS.equals(event.getKey()))
+			{
+				applyHideDrawings();
+			}
+			else if (SailingShipwrightConfig.SIDEBAR_ICON.equals(event.getKey()))
+			{
+				onSwing(this::applyIcon);
+			}
 			dirty = true;
 		}
 	}
@@ -312,7 +358,7 @@ public class SailingShipwrightPlugin extends Plugin
 
 	/**
 	 * A click on a card's box button: lights it for that upgrade, or puts it out when it is the lit one. While it is
-	 * lit the Missing box and the marks on items stay up, bank open or closed. A null key puts out whatever is lit
+	 * lit the Missing box and the marks on items stay up until the main bank closes. A null key puts out whatever is lit
 	 * (the panel sends it when another part, spot or boat is selected). Client thread.
 	 */
 	void toggleGather(String key)
@@ -361,6 +407,14 @@ public class SailingShipwrightPlugin extends Plugin
 		if (event.getGroupId() == InterfaceID.BANKMAIN)
 		{
 			bankWindowOpen = false;
+			// Closing the bank turns the check off, so it never takes over the next opening unexpectedly.
+			clientThread.invokeLater(() ->
+			{
+				if (gatherKey != null)
+				{
+					toggleGather(null);
+				}
+			});
 		}
 	}
 
@@ -494,6 +548,19 @@ public class SailingShipwrightPlugin extends Plugin
 		return lastModel;
 	}
 
+	/** Runs {@code task} on the Swing thread: now when already there, else queued. */
+	private static void onSwing(Runnable task)
+	{
+		if (SwingUtilities.isEventDispatchThread())
+		{
+			task.run();
+		}
+		else
+		{
+			SwingUtilities.invokeLater(task);
+		}
+	}
+
 	/** The "Text size" setting, handed to the panel on the Swing thread. */
 	private void applyTextSize()
 	{
@@ -502,6 +569,17 @@ public class SailingShipwrightPlugin extends Plugin
 		if (p != null)
 		{
 			SwingUtilities.invokeLater(() -> p.setTextSize(percent));
+		}
+	}
+
+	/** The "Hide boat drawings" setting, handed to the panel on the Swing thread. */
+	private void applyHideDrawings()
+	{
+		final SailingShipwrightPanel p = panel;
+		final boolean hidden = config.hideDrawings();
+		if (p != null)
+		{
+			SwingUtilities.invokeLater(() -> p.setDrawingsHidden(hidden));
 		}
 	}
 

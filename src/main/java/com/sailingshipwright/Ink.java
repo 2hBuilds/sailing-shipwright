@@ -35,7 +35,6 @@ final class Ink
 	static final Color GRID_MINOR = new Color(150, 205, 255, 14);
 	static final Color SHEET = new Color(0x16, 0x40, 0x6f);
 	static final Color SHEET_DOT = new Color(143, 200, 239, 72);
-	static final Color TITLE_BLOCK = new Color(9, 33, 62, 153);
 	static final Color LINE = new Color(0xcf, 0xe9, 0xff);
 	static final Color LINE_DIM = new Color(0x6f, 0xa6, 0xd6);
 	static final Color WATER = new Color(0x4f, 0x86, 0xb8);
@@ -45,36 +44,30 @@ final class Ink
 	static final Color MUTED = new Color(0xa9, 0xc7, 0xe6);
 	static final Color SOFT = new Color(0xcf, 0xe0, 0xee);
 	static final Color ROW_TEXT = new Color(0xdf, 0xe8, 0xf0);
-	static final Color CARD = new Color(0x0f, 0x32, 0x60);
 	static final Color AMBER = new Color(0xff, 0xc9, 0x4a);
 	static final Color AMBER_INK = new Color(0x1a, 0x13, 0x00);
-	static final Color EFFECT = new Color(0xff, 0xe1, 0xa0);
 	static final Color PLAIN = new Color(0xff, 0xe7, 0xa8);
 	static final Color SUMMARY = new Color(0xff, 0xd2, 0xa3);
 	static final Color GREEN = new Color(0x66, 0xdc, 0x8f);
+	/** Blue: what you have is the best you can build at your levels (and the tiers behind it). */
+	static final Color BEST = new Color(0x7f, 0xc4, 0xff);
+	/** Grey-blue: the top tier is built, nothing is left to build. */
+	static final Color TOP = new Color(150, 165, 185);
 	static final Color ORANGE = new Color(0xff, 0x9f, 0x43);
 	static final Color RED = new Color(0xff, 0x8f, 0x80);
 	static final Color RED_DEEP = new Color(0xff, 0x7b, 0x6b);
 	static final Color NAVY_INK = new Color(0x10, 0x32, 0x5a);
 	static final Color RULE = new Color(0x3d, 0x6d, 0x9f);
 	static final Color RULE_DARK = new Color(0x2f, 0x5f, 0x92);
-	static final Color ROW_RULE = new Color(0x26, 0x30, 0x3a);
 	static final Color HOVER = new Color(36, 92, 158, 158);
 	static final Color BAR_GROUND = new Color(0x0c, 0x2a, 0x4c);
-	static final Color CARET = new Color(0x8f, 0xb0, 0xd3);
-	static final Color SHORT_EDGE = new Color(0x6a, 0x3a, 0x35);
-	static final Color SHORT_GROUND = new Color(60, 30, 50, 90);
-	static final Color SHORT_TEXT = new Color(0xe9, 0xd6, 0xd2);
-	static final Color SHORT_TITLE = new Color(0xff, 0x9f, 0x8f);
-	/** The materials count chips: ground and figure per status (all, some, none). */
-	static final Color[] CHIP_GROUND = {new Color(0x1f, 0x4a, 0x31), new Color(0x55, 0x38, 0x1a), new Color(0x5a, 0x26, 0x21)};
-	static final Color[] CHIP_INK = {new Color(0x7e, 0xf0, 0xa6), new Color(0xff, 0xb3, 0x66), RED};
-
 	static final Stroke THIN = new BasicStroke(1f);
-	static final Stroke DASHED = new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[]{2f, 1.4f}, 0f);
-	static final Stroke RULE_DASHED = new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[]{3f, 2f}, 0f);
 
 	// ---- type
+	/** The smallest type of the one-page panel: 9.6 px at 150 % text, in layout units; it never goes under 9 px. */
+	static final float SMALL = 9.6f / 1.5f;
+	/** The floor a small line may step down to: 9 px at 150 %. */
+	static final float SMALL_FLOOR = 9f / 1.5f;
 	private static final Set<String> FAMILIES = new HashSet<>(Arrays.asList(
 		GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
 	private static final boolean HAS_UI = FAMILIES.contains("Bahnschrift");
@@ -121,9 +114,9 @@ final class Ink
 	}
 
 	/**
-	 * Something under the mouse: a highlight, a click, and the names a right-click can open in the wiki. There are
-	 * no floating hover cards on rows: they covered what the player was reading (the user, 2026-12-03); a material
-	 * row opens in place on a click, and only the item's picture there shows the card.
+	 * Something under the mouse: a highlight, a click, and the names a right-click can open in the wiki. A row has no
+	 * floating card (it covered what the player was reading, the user, 2026-12-03); a material cell in an opened row
+	 * shows its card, and a button with no words says what it does once the mouse has rested on it.
 	 */
 	static final class Region
 	{
@@ -164,16 +157,59 @@ final class Ink
 	{
 	};
 
-	/** How a click on a tier of the ladder reaches the view: the card's tag and the tier's row. */
-	java.util.function.BiConsumer<String, Integer> pickTier = (tag, row) ->
+	/** How a click on a row of the build list (its id), or on a tier dot of an opened row, reaches the view. */
+	java.util.function.Consumer<String> openRow = id ->
 	{
 	};
+	/** The id of the opened row of the build list, or null. */
+	String openId;
+	/** Whether the built rows of the road are laid out, and how a click on the "N built" line opens or folds them. */
+	boolean builtOpen;
+	Runnable toggleBuilt = () ->
+	{
+	};
+	/** What the last pass of the build list laid out (where the rows sit on the page); read by the view. */
+	BuildList.Layout layout;
 
-	/** The open material row ("part name:item id"), or null; and how a click toggles one. */
-	String expanded;
-	java.util.function.Consumer<String> toggle = k ->
+	/** How a click on a boat's tab reaches the view (the boat's index), and the eye's click (hide or show the drawings). */
+	java.util.function.IntConsumer selectBoat = i ->
 	{
 	};
+	Runnable toggleDrawings = () ->
+	{
+	};
+	/** Whether the drawings are hidden (the eye is slashed), the stat pinned open (amber outline), and the open tab. */
+	boolean drawingsHidden;
+	Stats.Kind pinnedStat;
+	Rectangle selectedTab;
+	/**
+	 * The text size as a zoom (1.5 = 150 %): everything is laid out at 1/zoom of the panel's width, and a pixel icon
+	 * needs to know how big a screen pixel is in layout units.
+	 */
+	float zoom = 1.5f;
+
+	/**
+	 * How much of the road's left gutter (the line, the level, the picture) a row keeps: all of it up to 150 % text, and
+	 * past that the same pixels, so the words beside it get the room the bigger type needs.
+	 */
+	float gutter()
+	{
+		return Math.min(1f, 1.5f / zoom);
+	}
+	/** The strings {@link #fit} had to cut with an ellipsis in this pass: at 100 % and up there should be none. */
+	final List<String> cut = new ArrayList<>();
+	java.util.function.Consumer<String> browse = u ->
+	{
+	};
+	/**
+	 * What the build list's box answers: the index of the free spot that was tapped (-1: none), and, for a stat clicked,
+	 * {@link #pinnedStat}. {@link #back} puts the road back; {@link #outlineId} is the built row to outline.
+	 */
+	int answerSpot = -1;
+	Runnable back = () ->
+	{
+	};
+	String outlineId;
 
 	final Graphics2D g;
 	final int width;
@@ -220,8 +256,49 @@ final class Ink
 		{
 			g.setColor(c);
 			draw(g, f, s, x, y);
+			said(s, f, x, y);
 		}
 		return x + textWidth(f, s);
+	}
+
+	/**
+	 * Every string a drawing pass wrote, in order, when this list is set (the painters' tests read what a pass said);
+	 * the view never sets it.
+	 */
+	List<String> spoken;
+	/** The font of each string in {@link #spoken}, in the same order, when this list is set (the tests read the type sizes). */
+	List<Font> fonts;
+
+	/** Where each string in {@link #spoken} starts, when this list is set (the tests check that labels keep clear of each other). */
+	List<Float> starts;
+
+	/** The baseline of each string in {@link #spoken}, when this list is set (two words on different rows may share an x). */
+	List<Float> baselines;
+
+	/**
+	 * The callouts of the drawing, in the sheet's units, when this list is set (the drawing's tests check that none meets
+	 * another); the view never sets it.
+	 */
+	List<java.awt.geom.Rectangle2D> marked;
+
+	private void said(String s, Font f, float x, float y)
+	{
+		if (spoken != null)
+		{
+			spoken.add(s);
+			if (baselines != null)
+			{
+				baselines.add(y);
+			}
+			if (starts != null)
+			{
+				starts.add(x);
+			}
+			if (fonts != null)
+			{
+				fonts.add(f);
+			}
+		}
 	}
 
 	/** The font a symbol falls back to when the face lacks it (✓ ✗ ▸ ▾ ●): RuneLite's default face, same size. */
@@ -298,12 +375,6 @@ final class Ink
 		return x;
 	}
 
-	/** Centred text. */
-	void textCentre(String s, Font f, Color c, int centre, int y)
-	{
-		text(s, f, c, centre - textWidth(f, s) / 2, y);
-	}
-
 	/** The largest size of {@code f}, down to 6.5, at which {@code s} fits {@code max} px. */
 	Font shrink(String s, Font f, int max)
 	{
@@ -311,6 +382,17 @@ final class Ink
 		while (out.getSize2D() > 6.5f && textWidth(out, s) > max)
 		{
 			out = out.deriveFont(out.getSize2D() - 0.5f);
+		}
+		return out;
+	}
+
+	/** The font stepped down from {@code f} (by 0.2 at a time) until {@code s} fits {@code max}, but not below {@code floor}. */
+	Font shrinkTo(String s, Font f, int max, float floor)
+	{
+		Font out = f;
+		while (out.getSize2D() - 0.2f >= floor - 0.001f && textWidth(out, s) > max)
+		{
+			out = out.deriveFont(out.getSize2D() - 0.2f);
 		}
 		return out;
 	}
@@ -334,6 +416,7 @@ final class Ink
 		{
 			t = t.substring(0, t.length() - 1);
 		}
+		cut.add(s);
 		return t + "…";
 	}
 
@@ -439,43 +522,9 @@ final class Ink
 		return chip(s, f, ground, ink, right - w, baseline, padX, h);
 	}
 
-	/** The materials count chip ("3/4"), coloured by status. */
-	int countChipRight(String s, Materials.Status st, int right, int baseline)
-	{
-		final int i = statusIndex(st);
-		return chipRight(s, mono(7.5f, true), CHIP_GROUND[i], CHIP_INK[i], right, baseline, 2, 10);
-	}
-
-	/** The materials status glyph: tick, half circle or cross, in the status colour. */
-	void status(Materials.Status s, int x, int baseline)
-	{
-		final Font f = ui(8f, false, 0f);
-		switch (s)
-		{
-			case ALL:
-				text("✓", f, GREEN, x, baseline);
-				break;
-			case SOME:
-				if (paint)
-				{
-					g.setColor(ORANGE);
-					g.drawOval(x, baseline - 7, 6, 6);
-					g.fillArc(x, baseline - 7, 6, 6, 90, 180);
-				}
-				break;
-			default:
-				text("✗", f, RED_DEEP, x, baseline);
-		}
-	}
-
 	static Color statusColour(Materials.Status s)
 	{
 		return s == Materials.Status.ALL ? GREEN : s == Materials.Status.SOME ? ORANGE : RED_DEEP;
-	}
-
-	static int statusIndex(Materials.Status s)
-	{
-		return s == Materials.Status.ALL ? 0 : s == Materials.Status.SOME ? 1 : 2;
 	}
 
 	/** Lays the ground of a framed block, using its height from the measuring pass. */
@@ -529,5 +578,50 @@ final class Ink
 	void region(Rectangle r, List<String> wiki, HoverCard.Content card)
 	{
 		regions.add(new Region(r, null, wiki, card, null));
+	}
+
+	/** Text with its baseline at (x, y) in fractions of a layout unit; returns the x after it. */
+	float textAt(String s, Font f, Color c, float x, float y)
+	{
+		if (paint && !s.isEmpty())
+		{
+			g.setColor(c);
+			draw(g, f, s, x, y);
+			said(s, f, x, y);
+		}
+		return x + width(g, f, s);
+	}
+
+	/** A thin horizontal line from x1 to x2 at y, in fractions of a layout unit. */
+	void fillLine(Color c, float x1, float y, float x2)
+	{
+		if (paint)
+		{
+			g.setColor(c);
+			g.setStroke(new BasicStroke(0.67f));
+			g.draw(new java.awt.geom.Line2D.Float(x1, y, x2, y));
+			g.setStroke(THIN);
+		}
+	}
+
+	/** A measuring copy of this ink: the same state and callbacks, nothing drawn, its own regions. */
+	Ink measuringCopy()
+	{
+		final Ink m = new Ink(g, width, false, null, heights);
+		m.zoom = zoom;
+		m.gatherKey = gatherKey;
+		m.gatherClick = gatherClick;
+		m.openRow = openRow;
+		m.openId = openId;
+		m.builtOpen = builtOpen;
+		m.toggleBuilt = toggleBuilt;
+		m.answerSpot = answerSpot;
+		m.back = back;
+		m.outlineId = outlineId;
+		m.openTier = openTier;
+		m.browse = browse;
+		m.pinnedStat = pinnedStat;
+		m.drawingsHidden = drawingsHidden;
+		return m;
 	}
 }

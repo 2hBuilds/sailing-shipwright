@@ -5,6 +5,7 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,6 +46,10 @@ public class SailingShipwrightPanel extends PluginPanel
 	static final String RESET_TEXT = "Reset to default";
 	static final String OK_TEXT = "OK";
 
+	/** The zoom at which the header is drawn at its own size (the header is sized against 125 %, as it always was). */
+	private static final float HEADER_BASE_ZOOM = 1.25f;
+	/** The biggest text size the setting takes, in percent. */
+	static final int MAX_PERCENT = 200;
 	/** The panel's side padding, in px: 225 - 2 x 6 = 213, the standard content width. */
 	private static final int PADDING = 6;
 	/** The settings icon's size, in px. */
@@ -61,6 +66,7 @@ public class SailingShipwrightPanel extends PluginPanel
 	private final Map<String, JCheckBoxMenuItem> switches = new LinkedHashMap<>();
 	private final List<JRadioButtonMenuItem> sizes = new ArrayList<>();
 	private JMenu sizeMenu;
+	private final List<IconChoice> iconChoices = new ArrayList<>();
 	private final JPopupMenu menu;
 	private final Header header = new Header();
 	private final ShipwrightView view;
@@ -85,6 +91,8 @@ public class SailingShipwrightPanel extends PluginPanel
 		this.support = new SupportLinks("2h Sailing Shipwright", Version.CURRENT, GITHUB_URL, LinkBrowser::browse, this::closeMenu);
 		this.menu = buildMenu();
 		this.view = new ShipwrightView(LinkBrowser::browse, gatherClick);
+		view.setDrawingsHidden(config.hideDrawings());
+		view.onDrawingsToggle(hidden -> write.accept(SailingShipwrightConfig.HIDE_DRAWINGS, hidden));
 
 		setLayout(new BorderLayout(0, 6));
 		setBackground(Ink.PANEL);
@@ -99,17 +107,23 @@ public class SailingShipwrightPanel extends PluginPanel
 		add(view, BorderLayout.CENTER);
 	}
 
-	/** Shows a new model (Swing thread). */
 	/** Sets the text size, in percent (Swing thread). */
 	void setTextSize(int percent)
 	{
-		final float z = Math.max(75, Math.min(150, percent)) / 100f;
-		header.scale = z / ShipwrightView.DEFAULT_ZOOM;
+		final float z = Math.max(75, Math.min(MAX_PERCENT, percent)) / 100f;
+		header.scale = z / HEADER_BASE_ZOOM;
 		header.revalidate();
 		header.repaint();
 		view.setZoom(z);
 	}
 
+	/** Hides or shows the boat's drawings, from the stored setting (Swing thread). */
+	void setDrawingsHidden(boolean hidden)
+	{
+		view.setDrawingsHidden(hidden);
+	}
+
+	/** Shows a new model (Swing thread). */
 	void setModel(PanelModel model)
 	{
 		header.model = model;
@@ -150,16 +164,58 @@ public class SailingShipwrightPanel extends PluginPanel
 	}
 
 	/** The header (CSS .hdr): the ship's-wheel mark, the name, your levels, the boats you own of your limit. */
-	private static final class Header extends JPanel
+	static final class Header extends JPanel
 	{
+		/** When set, the next paint keeps what it wrote in {@link #lastInk} (the tests read the header's texts there). */
+		boolean record;
+		Ink lastInk;
+
 		private PanelModel model = PanelModel.LOGGED_OUT;
 		/** The header's size against the default text size. */
-		private float scale = 1f;
+		private float scale = ShipwrightView.DEFAULT_ZOOM / HEADER_BASE_ZOOM;
+
+		/** The title, and its two halves for when it takes two lines. */
+		static final String TITLE = "2h SAILING SHIPWRIGHT";
+		static final String TITLE_TOP = "2h SAILING";
+		static final String TITLE_BOTTOM = "SHIPWRIGHT";
+		/** The title's own size, and the least it may be set on one line, in real pixels: under it the title takes two. */
+		private static final float TITLE_SIZE = 15f;
+		private static final float ONE_LINE_MIN_PX = 9.5f;
+		/** The header's height in layout units on one line and on two. */
+		private static final int HEIGHT_ONE = 40;
+		private static final int HEIGHT_TWO = 54;
 
 		@Override
 		public Dimension getPreferredSize()
 		{
-			return new Dimension(super.getPreferredSize().width, Math.round(40 * scale));
+			final int px = getWidth() > 0 ? getWidth() : 213;
+			final Dimension base = super.getPreferredSize();
+			return new Dimension(base.width, Math.round((twoLines(px) ? HEIGHT_TWO : HEIGHT_ONE) * scale));
+		}
+
+		/** What the support pair at the right takes of the title's line, in layout units. */
+		private int reserved()
+		{
+			final java.awt.Component pair = getComponentCount() > 0 ? getComponent(0) : null;
+			final int px = pair == null ? 42 : pair.getPreferredSize().width;
+			return Math.max(42, Math.round(px / scale) + 4);
+		}
+
+		/** Whether the title takes two lines at a header {@code px} wide: on one it would be set under 9.5 real pixels or cut. */
+		boolean twoLines(int px)
+		{
+			final java.awt.image.BufferedImage scratch = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+			final Graphics2D g = scratch.createGraphics();
+			try
+			{
+				final Ink ink = new Ink(g, Math.round(px / scale), false, null);
+				final java.awt.Font one = ink.shrink(TITLE, Ink.ui(TITLE_SIZE, true, 1.2f), ink.width - reserved() - 28);
+				return one.getSize2D() * scale < ONE_LINE_MIN_PX || ink.textWidth(one, TITLE) > ink.width - reserved() - 28;
+			}
+			finally
+			{
+				g.dispose();
+			}
 		}
 
 		private int levelsWidth(Ink ink, float size)
@@ -178,6 +234,18 @@ public class SailingShipwrightPanel extends PluginPanel
 				g.scale(scale, scale);
 				final int width = Math.round(getWidth() / scale);
 				final Ink ink = new Ink(g, width, true, null);
+				if (record)
+				{
+					ink.spoken = new java.util.ArrayList<>();
+					ink.fonts = new java.util.ArrayList<>();
+					ink.starts = new java.util.ArrayList<>();
+					ink.baselines = new java.util.ArrayList<>();
+					lastInk = ink;
+				}
+				final boolean two = twoLines(getWidth());
+				// On two lines the title sits on the first two, the levels and the boats under them from the left edge.
+				final int base = two ? 46 : 33;
+				final int levelsX = two ? 2 : 28;
 				g.setColor(Ink.LINE);
 				g.setStroke(new java.awt.BasicStroke(1.2f));
 				final int cx = 12;
@@ -191,27 +259,39 @@ public class SailingShipwrightPanel extends PluginPanel
 						cx + (int) Math.round(Math.cos(a) * 11), cy + (int) Math.round(Math.sin(a) * 11));
 				}
 				g.setStroke(Ink.THIN);
-				final int right = width - 42;
-				ink.fitText("2h SAILING SHIPWRIGHT", Ink.ui(15f, true, 1.2f), Ink.WHITE, 28, 16, right - 28);
+				final int right = width - reserved();
+				final java.awt.Font titleFont = Ink.ui(TITLE_SIZE, true, 1.2f);
+				if (two)
+				{
+					final java.awt.Font top = ink.shrink(TITLE_TOP, titleFont, right - 28);
+					final java.awt.Font bottom = ink.shrink(TITLE_BOTTOM, titleFont, width - 2 - 28);
+					final java.awt.Font both = top.getSize2D() < bottom.getSize2D() ? top : bottom;
+					ink.text(TITLE_TOP, both, Ink.WHITE, 28, 15);
+					ink.text(TITLE_BOTTOM, both, Ink.WHITE, 28, 15 + Math.round(both.getSize2D() * 1.15f));
+				}
+				else
+				{
+					ink.fitText(TITLE, titleFont, Ink.WHITE, 28, 16, right - 28);
+				}
 				if (model.loggedIn)
 				{
 					final int bx = ink.textRight(model.owned + "/" + model.levels.boatLimit(), Ink.mono(14f, true), Ink.WHITE,
-						width - 1, 34);
+						width - 1, base + 1);
 					// The levels take what is left of the line, a size smaller if they must; "BOATS" goes when it is short.
 					final java.awt.Font boatsFont = Ink.ui(8.5f, false, 0.6f);
-					final boolean room = levelsWidth(ink, 9f) <= bx - 1 - ink.textWidth(boatsFont, "BOATS ") - 8 - 28;
-					final int boatsX = room ? ink.textRight("BOATS ", boatsFont, Ink.LABEL, bx - 1, 33) : bx;
+					final boolean room = levelsWidth(ink, 9f) <= bx - 1 - ink.textWidth(boatsFont, "BOATS ") - 8 - levelsX;
+					final int boatsX = room ? ink.textRight("BOATS ", boatsFont, Ink.LABEL, bx - 1, base) : bx;
 					float size = 10.5f;
-					while (size > 7f && levelsWidth(ink, size) > boatsX - 8 - 28)
+					while (size > 7f && levelsWidth(ink, size) > boatsX - 8 - levelsX)
 					{
 						size -= 0.5f;
 					}
 					final java.awt.Font sub = Ink.ui(size, false, 0.4f);
 					final java.awt.Font num = Ink.mono(size + 1, true);
-					int x = ink.text("SAILING ", sub, Ink.LABEL, 28, 33);
-					x = ink.text(String.valueOf(model.levels.sailing), num, Ink.WHITE, x, 33) + 5;
-					x = ink.text("CONSTR. ", sub, Ink.LABEL, x, 33);
-					ink.text(String.valueOf(model.levels.construction), num, Ink.WHITE, x, 33);
+					int x = ink.text("SAILING ", sub, Ink.LABEL, levelsX, base);
+					x = ink.text(String.valueOf(model.levels.sailing), num, Ink.WHITE, x, base) + 5;
+					x = ink.text("CONSTR. ", sub, Ink.LABEL, x, base);
+					ink.text(String.valueOf(model.levels.construction), num, Ink.WHITE, x, base);
 				}
 				g.setColor(Ink.RULE_DARK);
 				g.drawLine(0, Math.round(getHeight() / scale) - 1, width, Math.round(getHeight() / scale) - 1);
@@ -251,7 +331,7 @@ public class SailingShipwrightPanel extends PluginPanel
 	}
 
 	/** Takes the menu down: OK, a link press, or the reset. */
-	private void closeMenu()
+	void closeMenu()
 	{
 		menu.setVisible(false);
 	}
@@ -264,13 +344,14 @@ public class SailingShipwrightPanel extends PluginPanel
 		popup.add(support.header());
 		popup.addSeparator();
 		addSwitch(popup, SailingShipwrightConfig.SHOW_LOCKED, "Show locked upgrades");
-		addSwitch(popup, SailingShipwrightConfig.MATERIALS_IN_ROWS, "Materials in every row");
+		addSwitch(popup, SailingShipwrightConfig.HIDE_DRAWINGS, "Hide boat drawings");
 		addSwitch(popup, SailingShipwrightConfig.COUNT_INVENTORY, "Count inventory");
 		addSwitch(popup, SailingShipwrightConfig.HIDE_QUEST_BOATS, "Hide quest boats");
 		addSwitch(popup, SailingShipwrightConfig.WIKI_ON_RIGHT_CLICK, "Right-click: Open in wiki");
 		addSwitch(popup, SailingShipwrightConfig.FILTER_BANK, "Show only the materials in the bank");
 		popup.addSeparator();
 		popup.add(sizeMenu());
+		popup.add(iconMenu());
 		popup.addSeparator();
 		popup.add(okRow());
 		popup.addPopupMenuListener(new PopupMenuListener()
@@ -296,8 +377,8 @@ public class SailingShipwrightPanel extends PluginPanel
 		return popup;
 	}
 
-	/** The text sizes the menu offers, in percent; the setting itself takes any value from 75 to 150. */
-	private static final int[] SIZES = {75, 90, 100, 110, 125, 140, 150};
+	/** The text sizes the menu offers, in percent; the setting itself takes any value from 75 to 200. */
+	private static final int[] SIZES = {75, 90, 100, 110, 125, 140, 150, 175, 200};
 
 	private boolean read(String key)
 	{
@@ -305,8 +386,8 @@ public class SailingShipwrightPanel extends PluginPanel
 		{
 			case SailingShipwrightConfig.SHOW_LOCKED:
 				return config.showLocked();
-			case SailingShipwrightConfig.MATERIALS_IN_ROWS:
-				return config.materialsInRows();
+			case SailingShipwrightConfig.HIDE_DRAWINGS:
+				return config.hideDrawings();
 			case SailingShipwrightConfig.COUNT_INVENTORY:
 				return config.countInventory();
 			case SailingShipwrightConfig.HIDE_QUEST_BOATS:
@@ -370,6 +451,63 @@ public class SailingShipwrightPanel extends PluginPanel
 		return sizeMenu;
 	}
 
+	/**
+	 * The "Sidebar icon" submenu, in the face of the text size one: a radio item per picture, each showing its own icon
+	 * at the right end of the row, writing the same setting the plugin's page does.
+	 */
+	private JMenu iconMenu()
+	{
+		final JMenu menu = new JMenu("Sidebar icon");
+		menu.setFont(FontManager.getDefaultFont().deriveFont(12f));
+		final ButtonGroup group = new ButtonGroup();
+		for (SailingShipwrightConfig.SidebarIcon icon : SailingShipwrightConfig.SidebarIcon.values())
+		{
+			final IconChoice item = new IconChoice(icon.toString(), NavIcon.create(icon));
+			item.setFont(FontManager.getDefaultFont().deriveFont(12f));
+			item.addActionListener(e -> write.accept(SailingShipwrightConfig.SIDEBAR_ICON, icon));
+			group.add(item);
+			iconChoices.add(item);
+			menu.add(item);
+		}
+		return menu;
+	}
+
+	/** A radio item with its picture at the right end of the row; a pick keeps the menu and submenu open. */
+	static final class IconChoice extends JRadioButtonMenuItem
+	{
+		/** The picture at the row's right end. */
+		final BufferedImage picture;
+
+		IconChoice(String text, BufferedImage picture)
+		{
+			super(text);
+			this.picture = picture;
+		}
+
+		@Override
+		public Dimension getPreferredSize()
+		{
+			final Dimension size = super.getPreferredSize();
+			return new Dimension(size.width + 8 + NavIcon.SIZE, size.height);
+		}
+
+		@Override
+		protected void paintComponent(Graphics g)
+		{
+			super.paintComponent(g);
+			g.drawImage(picture, getWidth() - getInsets().right - NavIcon.SIZE, (getHeight() - NavIcon.SIZE) / 2, null);
+		}
+
+		@Override
+		protected void processMouseEvent(MouseEvent e)
+		{
+			if (!takeRelease(this, e))
+			{
+				super.processMouseEvent(e);
+			}
+		}
+	}
+
 	private static String sizeTitle(int percent)
 	{
 		return "Text size: " + percent + " %";
@@ -387,6 +525,11 @@ public class SailingShipwrightPanel extends PluginPanel
 		for (int i = 0; i < SIZES.length; i++)
 		{
 			sizes.get(i).setSelected(SIZES[i] == size);
+		}
+		final SailingShipwrightConfig.SidebarIcon icon = config.sidebarIcon();
+		for (int i = 0; i < iconChoices.size(); i++)
+		{
+			iconChoices.get(i).setSelected(SailingShipwrightConfig.SidebarIcon.values()[i] == icon);
 		}
 	}
 
