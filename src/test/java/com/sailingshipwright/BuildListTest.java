@@ -205,7 +205,7 @@ public class BuildListTest
 		for (PanelModel.BoatView v : m.boats)
 		{
 			final List<Recommend.Row> ready = new ArrayList<>();
-			for (Recommend.Row r : Recommend.rows(v.boat, v.upgrades, m.levels, Recommend.unlocks(g)))
+			for (Recommend.Row r : Recommend.rows(v.boat, v.upgrades, m.levels, Recommend.unlocks(g), false))
 			{
 				if (r.ready)
 				{
@@ -704,6 +704,8 @@ public class BuildListTest
 		final Window w = new Window(m, 503);
 		w.view().selectBoat(0);
 		w.layout();
+		swing();
+		w.port().setViewPosition(new java.awt.Point(0, 0));
 		final PanelModel.BoatView sloop = m.boats.get(0);
 		Recommend.Row far = null;
 		for (Recommend.Row r : sloop.road.levels)
@@ -907,7 +909,7 @@ public class BuildListTest
 	}
 
 	@Test
-	public void t19AClickOpensARowASecondClosesItAnotherRowsClickClosesTheFirstAndABuiltRowDoesNotOpen()
+	public void t19AClickOpensARowASecondClosesItAnotherRowsClickClosesTheFirstAndABuiltRowOpensLikeThem()
 	{
 		final PanelModel m = model();
 		final ShipwrightView view = view(m, new ArrayList<>(), new ArrayList<>());
@@ -926,8 +928,9 @@ public class BuildListTest
 		foldRegion(view).click.run();
 		final Ink.Region region = builtRegion(view, built);
 		assertNotNull(region);
-		assertNull("a built row takes no click", region.click);
-		assertEquals(b.id(), view.openRowId());
+		assertNotNull("a built row takes a click now", region.click);
+		region.click.run();
+		assertEquals("a built row opens like the others, one at a time", built.id(), view.openRowId());
 	}
 
 	@Test

@@ -442,7 +442,8 @@ public class UpgradeAvailableTest
 					+ " of " + (bottom - rowTop), amberRows >= (bottom - rowTop) * 0.9);
 				// The head stays on the panel's ground (nothing painted), the details lie on their darker block.
 				assertEquals(r.name + ": the head has no block", 0, new Color(image[0].getRGB(8, rowTop + 4), true).getAlpha());
-				final int details = Math.round((at[0] + BuildList.STOP + 3f) * zoom);
+				// (a short line on two lines makes the row taller, so the block is looked for near the details' foot)
+				final int details = Math.round((at[0] + at[1] - 3f) * zoom);
 				assertEquals(r.name + ": the details have their block", 255, new Color(image[0].getRGB(8, details), true).getAlpha());
 			}
 		}

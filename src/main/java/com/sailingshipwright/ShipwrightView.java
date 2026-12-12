@@ -52,6 +52,12 @@ final class ShipwrightView extends JComponent
 	private Consumer<Boolean> onDrawingsToggle = hidden ->
 	{
 	};
+	/** Whether the list shows everything that fits the boat ("All") and not only the suggestions. */
+	private boolean listAll;
+	/** Told when the switch is pressed, with the new state, so the panel can store it as a setting. */
+	private Consumer<Boolean> onListAllToggle = all ->
+	{
+	};
 	/** The id of the row opened in the build list, per boat slot, and the slots whose built rows are unfolded. */
 	private final Map<Integer, String> open = new HashMap<>();
 	private final Set<Integer> builtOpen = new HashSet<>();
@@ -211,6 +217,7 @@ final class ShipwrightView extends JComponent
 	void setModel(PanelModel next)
 	{
 		final boolean firstBoats = model.boats.isEmpty() && !next.boats.isEmpty();
+		final List<PanelModel.BoatView> before = model.boats;
 		model = next;
 		if (firstBoats || boatIndex < 0 || boatIndex >= next.boats.size())
 		{
@@ -219,14 +226,20 @@ final class ShipwrightView extends JComponent
 		if (firstBoats)
 		{
 			open.clear();
-			builtOpen.clear();
+			foldDefault();
 			resetAnswer();
 		}
 		for (PanelModel.BoatView v : next.boats)
 		{
-			// A row that is gone (it was built, or the boat went) is no longer open.
+			// A row that is gone (it was built, or the boat went) is no longer open; a built row the player opened stays.
 			final String id = open.get(v.boat.slot);
-			if (id != null && v.road.find(id) == null)
+			if (id == null)
+			{
+				continue;
+			}
+			final boolean wasBuilt = before.stream().anyMatch(b -> b.boat.slot == v.boat.slot
+				&& b.roadFor(listAll).builtRow(id) != null);
+			if (v.roadFor(listAll).find(id) == null || (!wasBuilt && v.roadFor(listAll).builtRow(id) != null))
 			{
 				open.remove(v.boat.slot);
 			}
@@ -243,7 +256,7 @@ final class ShipwrightView extends JComponent
 			{
 				answerOpen = null;
 			}
-			if (outlined != null && shown.road.builtRow(outlined) == null)
+			if (outlined != null && shown.roadFor(listAll).builtRow(outlined) == null)
 			{
 				outlined = null;
 			}
@@ -262,10 +275,52 @@ final class ShipwrightView extends JComponent
 		boatIndex = index;
 		resetAnswer();
 		open.clear();
-		builtOpen.clear();
+		foldDefault();
 		dropStrayCheck();
 		relayout();
 	}
+
+	/** The built rows' fold as a mode starts it: folded in Suggested, open in All (for the boat shown). */
+	private void foldDefault()
+	{
+		builtOpen.clear();
+		if (listAll && slot() >= 0)
+		{
+			builtOpen.add(slot());
+		}
+	}
+
+	/** Sets the list's mode from the stored setting (Swing thread); a change starts the list over in the new mode, in place. */
+	void setListAll(boolean all)
+	{
+		if (all == listAll)
+		{
+			return;
+		}
+		listAll = all;
+		resetAnswer();
+		open.clear();
+		foldDefault();
+		dropStrayCheck();
+		relayout();
+	}
+
+	/** What to do when the switch is pressed: the panel stores the new state as the "Show every build" setting. */
+	void onListAllToggle(Consumer<Boolean> next)
+	{
+		onListAllToggle = next;
+	}
+
+	/** The switch was pressed: the list changes at once, and the new state is handed on to be stored. */
+	private void pressListAll(boolean all)
+	{
+		if (all != listAll)
+		{
+			setListAll(all);
+			onListAllToggle.accept(all);
+		}
+	}
+
 
 	/**
 	 * Puts the inventory check out when it is not for the row opened in the list (another row, a closed row, another
@@ -293,7 +348,7 @@ final class ShipwrightView extends JComponent
 		{
 			return null;
 		}
-		return answerSpot >= 0 ? view.spotRow(answerSpot, answerOpen) : view.road.find(open.get(view.boat.slot));
+		return answerSpot >= 0 ? view.spotRow(answerSpot, answerOpen) : view.roadFor(listAll).find(open.get(view.boat.slot));
 	}
 
 	/** Whether the list shows an answer (a spot's or a stat's) in place of the road. */
@@ -449,10 +504,10 @@ final class ShipwrightView extends JComponent
 		{
 			return;
 		}
-		Recommend.Row r = view.road.ofTier(tag, row);
+		Recommend.Row r = view.roadFor(listAll).ofTier(tag, row);
 		if (r == null)
 		{
-			r = view.road.firstOf(tag);
+			r = view.roadFor(listAll).firstOf(tag);
 		}
 		if (r != null)
 		{
@@ -486,13 +541,13 @@ final class ShipwrightView extends JComponent
 			return;
 		}
 		final String tag = key.substring(2);
-		final Recommend.Row next = view.road.firstOf(tag);
+		final Recommend.Row next = view.roadFor(listAll).firstOf(tag);
 		if (next != null)
 		{
 			showRow(next.id());
 			return;
 		}
-		final Recommend.Row built = view.road.builtOf(tag);
+		final Recommend.Row built = view.roadFor(listAll).builtOf(tag);
 		if (built != null)
 		{
 			resetAnswer();
@@ -524,6 +579,12 @@ final class ShipwrightView extends JComponent
 		if (slot < 0 || !builtOpen.add(slot))
 		{
 			builtOpen.remove(slot);
+			// Folding the built rows away closes a built row that was open in them.
+			final PanelModel.BoatView shown = current();
+			if (shown != null && shown.roadFor(listAll).builtRow(open.get(slot)) != null)
+			{
+				open.remove(slot);
+			}
 		}
 		dropStrayCheck();
 		relayout();
@@ -632,7 +693,11 @@ final class ShipwrightView extends JComponent
 		revealMode = NO_REVEAL;
 		revealId = null;
 		restoreTo = -1;
-		if (l == null || port == null || (mode == NO_REVEAL && restore < 0))
+		if (l == null || port == null)
+		{
+			return;
+		}
+		if (mode == NO_REVEAL && restore < 0)
 		{
 			return;
 		}
@@ -712,6 +777,8 @@ final class ShipwrightView extends JComponent
 		ink.openRow = this::toggleRow;
 		ink.openId = pinnedStat != null ? null : answerSpot >= 0 ? answerOpen : open.get(slot());
 		ink.builtOpen = builtOpen.contains(slot());
+		ink.listAll = listAll;
+		ink.setListAll = this::pressListAll;
 		ink.toggleBuilt = this::toggleBuilt;
 		ink.pickStat = this::pinStat;
 		ink.openTier = this::openTier;
@@ -854,12 +921,12 @@ final class ShipwrightView extends JComponent
 		{
 			return "S:" + answerSpot;
 		}
-		final Recommend.Row row = view.road.find(open.get(view.boat.slot));
+		final Recommend.Row row = view.roadFor(listAll).find(open.get(view.boat.slot));
 		if (row != null && row.tag != null)
 		{
 			return "U:" + row.tag;
 		}
-		final Recommend.Row built = view.road.builtRow(outlined);
+		final Recommend.Row built = view.roadFor(listAll).builtRow(outlined);
 		return built == null ? "" : "U:" + built.tag;
 	}
 }

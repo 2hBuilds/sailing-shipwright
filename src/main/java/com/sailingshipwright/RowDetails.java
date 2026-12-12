@@ -29,7 +29,7 @@ final class RowDetails
 	static final float WORDS = 10.5f / 1.5f;
 	/** The figures of a change and the level it needs, 11 px bold; a line of words is 15 px high. */
 	static final float FIGURE = 11f / 1.5f;
-	private static final float LINE_H = 10f;
+	static final float LINE_H = 10f;
 	/** A material's picture: 30 x 27 px. */
 	private static final float CELL_W = 20f;
 	private static final float CELL_H = 18f;
@@ -49,11 +49,12 @@ final class RowDetails
 	/**
 	 * Paints the row's frame and the details in it: the frame starts at the row's top ({@code rowTop}; the row itself is
 	 * drawn by the list, on the panel's ground) and ends under the details, which lie on a darker block of their own.
-	 * Returns the details' height.
+	 * {@code rowHeight} is the row's own height (a short line on two lines makes it taller). Returns the details' height.
 	 */
-	static float paint(Ink ink, PanelModel model, PanelModel.BoatView view, Recommend.Row r, float x, float rowTop, float w)
+	static float paint(Ink ink, PanelModel model, PanelModel.BoatView view, Recommend.Row r, float x, float rowTop, float w,
+		float rowHeight)
 	{
-		final float top = rowTop + BuildList.STOP + 1f / 1.5f;
+		final float top = rowTop + rowHeight + 1f / 1.5f;
 		if (!ink.paint)
 		{
 			return run(ink, model, view, r, x, top, w);
@@ -78,10 +79,11 @@ final class RowDetails
 		final Upgrade u = r.upgrade;
 		final Part built = u == null ? null : u.current;
 		final Font words = Ink.ui(WORDS, false, 0f);
+		final boolean isBuilt = r.kind == Recommend.Kind.BUILT;
 		float y = top + 2f;
 
-		// 1. The level it still needs.
-		final String lock = Upgrade.lockText(part, model.levels);
+		// 1. The level it still needs (a built part needs none).
+		final String lock = isBuilt ? "" : Upgrade.lockText(part, model.levels);
 		if (!lock.isEmpty())
 		{
 			final String text = "needs " + lock;
@@ -97,7 +99,8 @@ final class RowDetails
 		// 2. A facility's own description.
 		if ((u == null || u.slot == null) && part.description != null && !part.description.trim().isEmpty())
 		{
-			for (String line : ink.wrap(part.description.trim(), words, Math.round(iw)))
+			final List<String> text = ink.wrap(part.description.trim(), words, Math.round(iw));
+			for (String line : isBuilt && text.size() > BUILT_DESCRIPTION ? text.subList(0, BUILT_DESCRIPTION) : text)
 			{
 				ink.textAt(line, words, Ink.MUTED, ix, y + 7.2f);
 				y += LINE_H;
@@ -105,12 +108,15 @@ final class RowDetails
 			y += 1.5f;
 		}
 
-		// 3. What it changes, against what is built.
-		y = changes(ink, StatDelta.between(built, part), part, ix, ir, y);
+		// 3. What it changes, against what is built; for a built part, what it gives the boat as it stands.
+		y = isBuilt ? gives(ink, part, ix, ir, y) : changes(ink, StatDelta.between(built, part), part, ix, ir, y);
 
 		// 4. Who wants it, and what must be had first.
-		y = paragraph(ink, r.why, Ink.AMBER, ix, y, iw);
-		y = paragraph(ink, r.needs, Ink.LABEL, ix, y, iw);
+		if (!isBuilt)
+		{
+			y = paragraph(ink, r.why, Ink.AMBER, ix, y, iw);
+			y = paragraph(ink, r.needs, Ink.LABEL, ix, y, iw);
+		}
 
 		// 5. The tiers, and the key to their dots.
 		final boolean keyed = u != null && u.tiers.size() >= 2;
@@ -120,10 +126,14 @@ final class RowDetails
 			y = tiers(ink, model, view, r, rungs, ix, ir, y);
 			y = key(ink, keyKinds(rungs), ix, ir, y);
 		}
+		if (isBuilt)
+		{
+			y = nextLine(ink, view, r, model.levels, ix, ir, y);
+		}
 
-		// 6. and 7. The materials: one row of cells, or the carry view while the check is on.
+		// 6. and 7. The materials: one row of cells, or the carry view while the check is on (a built part has none).
 		final boolean lit = r.gatherKey != null && r.gatherKey.equals(ink.gatherKey);
-		if (!part.materials.isEmpty())
+		if (!isBuilt && !part.materials.isEmpty())
 		{
 			if (lit)
 			{
@@ -148,6 +158,104 @@ final class RowDetails
 		y += 2f;
 		y += controls(ink, model, r, lit, ix, ir, y) + 3f;
 		return y - top;
+	}
+
+	/** The most lines of a facility's own description a built row's details show. */
+	static final int BUILT_DESCRIPTION = 3;
+
+	/**
+	 * What a built part gives the boat as it stands: one line a stat it sets, its name at the left and its value at the
+	 * right of it (against nothing, so "HULL HP 100" and "BASE SPEED 2.0", not "0 → 100"); a change in words as a sentence.
+	 */
+	private static float gives(Ink ink, Part part, float ix, float ir, float top)
+	{
+		float y = top;
+		final Font label = Ink.ui(WORDS, false, 0f);
+		final Font value = Ink.mono(FIGURE, true);
+		final List<StatDelta.Change> changes = StatDelta.between(null, part);
+		float labelW = 0f;
+		for (StatDelta.Change c : changes)
+		{
+			if (c.isNumber())
+			{
+				labelW = Math.max(labelW, Ink.width(ink.g, label, c.label));
+			}
+		}
+		final float valueX = ix + Math.min(labelW + 4f, (ir - ix) * 0.5f);
+		boolean any = false;
+		for (StatDelta.Change c : changes)
+		{
+			if (c.isNumber())
+			{
+				any = true;
+				final float base = y + 9f;
+				final Font named = ink.shrinkTo(c.label, label, Math.round(valueX - ix - 2f), Ink.SMALL_FLOOR);
+				ink.textAt(c.label, named, Ink.LABEL, ix, base);
+				final Font f = ink.shrinkTo(c.after, value, Math.round(ir - valueX), Ink.SMALL_FLOOR);
+				ink.textAt(c.after, f, Ink.WHITE, valueX, base);
+				y += CHANGE;
+			}
+		}
+		for (StatDelta.Change c : changes)
+		{
+			if (!c.isNumber())
+			{
+				any = true;
+				y = paragraph(ink, c.words.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + c.words.substring(1) + ".",
+					Ink.PLAIN, ix, y, ir - ix);
+			}
+		}
+		return any ? y + 1.5f : y;
+	}
+
+	/**
+	 * The line under a built part's tiers: "upgrade available: adamant" in green when a tier can be built now, else "Next:
+	 * adamant at 72" (the level, "C75" when Construction is the one short), or "top tier" when nothing is above. A click
+	 * opens that tier's row, as a tier dot does.
+	 */
+	private static float nextLine(Ink ink, PanelModel.BoatView view, Recommend.Row r, Levels levels, float ix, float ir, float top)
+	{
+		final Upgrade u = r.upgrade;
+		final Font f = Ink.ui(WORDS, false, 0f);
+		String text = "top tier";
+		Color colour = Ink.TOP;
+		Part target = null;
+		if (u != null)
+		{
+			final List<Ladder.Rung> rungs = Ladder.rungs(u, levels);
+			final int best = bestIndex(rungs);
+			final int at = u.tiers.indexOf(u.current);
+			if (best >= 0)
+			{
+				target = rungs.get(best).part;
+				text = "upgrade available: " + target.tier();
+				colour = Ink.GREEN;
+			}
+			else if (at >= 0 && at + 1 < u.tiers.size())
+			{
+				target = u.tiers.get(at + 1);
+				text = "Next: " + target.tier() + " at " + Ladder.roadLevel(target, levels);
+				colour = Ink.AMBER;
+			}
+		}
+		final float base = top + 8.2f;
+		final Font sized = ink.shrinkTo(text, f, Math.round(ir - ix), Ink.SMALL_FLOOR);
+		ink.textAt(text, sized, colour, ix, base);
+		if (target != null)
+		{
+			Recommend.Row to = view.roadFor(ink.listAll).ofTier(u.tag, target.row);
+			if (to == null)
+			{
+				to = view.roadFor(ink.listAll).firstOf(u.tag);
+			}
+			if (to != null)
+			{
+				final String id = to.id();
+				ink.region(new Rectangle(Math.round(ix), Math.round(top), Math.round(ir - ix), Math.round(LINE_H)),
+					() -> ink.openRow.accept(id), Collections.emptyList());
+			}
+		}
+		return top + LINE_H + 2f;
 	}
 
 	private static float paragraph(Ink ink, String text, Color colour, float x, float y, float w)
@@ -313,7 +421,7 @@ final class RowDetails
 			}
 			if (rung.kind == Ladder.Kind.READY || rung.kind == Ladder.Kind.LOCKED)
 			{
-				final Recommend.Row target = view.road.ofTier(u.tag, rung.part.row);
+				final Recommend.Row target = view.roadFor(ink.listAll).ofTier(u.tag, rung.part.row);
 				final String id = target == null ? null : target.id();
 				final String hint = target == null ? "" : target == r ? "" : "Click to open";
 				ink.button(new Rectangle(Math.round(cx - step / 2f), Math.round(top), Math.round(step), 20),

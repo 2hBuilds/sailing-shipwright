@@ -152,6 +152,7 @@ public class SailingShipwrightPlugin extends Plugin
 		clientToolbar.addNavigation(navButton);
 		applyTextSize();
 		applyHideDrawings();
+		applyListAll();
 		dirty = true;
 		log.info("2h Sailing Shipwright {} started on RuneLite {}", Version.CURRENT, RuneLiteProperties.getVersion());
 	}
@@ -215,7 +216,8 @@ public class SailingShipwrightPlugin extends Plugin
 	{
 		for (String key : new String[]{SailingShipwrightConfig.SHOW_LOCKED, SailingShipwrightConfig.HIDE_DRAWINGS,
 			SailingShipwrightConfig.COUNT_INVENTORY, SailingShipwrightConfig.HIDE_QUEST_BOATS, SailingShipwrightConfig.WIKI_ON_RIGHT_CLICK,
-			SailingShipwrightConfig.TEXT_SIZE, SailingShipwrightConfig.FILTER_BANK, SailingShipwrightConfig.SIDEBAR_ICON})
+			SailingShipwrightConfig.TEXT_SIZE, SailingShipwrightConfig.FILTER_BANK, SailingShipwrightConfig.SIDEBAR_ICON,
+				SailingShipwrightConfig.LIST_ALL})
 		{
 			configManager.unsetConfiguration(SailingShipwrightConfig.GROUP, key);
 		}
@@ -291,6 +293,10 @@ public class SailingShipwrightPlugin extends Plugin
 			else if (SailingShipwrightConfig.HIDE_DRAWINGS.equals(event.getKey()))
 			{
 				applyHideDrawings();
+			}
+			else if (SailingShipwrightConfig.LIST_ALL.equals(event.getKey()))
+			{
+				applyListAll();
 			}
 			else if (SailingShipwrightConfig.SIDEBAR_ICON.equals(event.getKey()))
 			{
@@ -580,6 +586,17 @@ public class SailingShipwrightPlugin extends Plugin
 		if (p != null)
 		{
 			SwingUtilities.invokeLater(() -> p.setDrawingsHidden(hidden));
+		}
+	}
+
+	/** The "Show every build" setting, handed to the panel on the Swing thread. */
+	private void applyListAll()
+	{
+		final SailingShipwrightPanel p = panel;
+		final boolean all = config.listAll();
+		if (p != null)
+		{
+			SwingUtilities.invokeLater(() -> p.setListAll(all));
 		}
 	}
 

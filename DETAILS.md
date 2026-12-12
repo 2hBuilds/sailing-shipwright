@@ -57,12 +57,22 @@ things you could build in a free hotspot are not in these lists.
 
 ## What to build next
 
-The boat's whole road, on the page itself (the sidebar's one scroll bar scrolls everything). Its title says how many
-upgrades are available now ("3 upgrades available").
+The boat's whole road, on the page itself (the sidebar's one scroll bar scrolls everything). A switch on its title
+line, **Suggested | All**, picks what it lists; the count beside "N built" says how many upgrades are available now
+in the list you are looking at ("3 upgrades available").
 
-- **Built**, folded into one line ("9 built ›"); click it to open the built parts in place, dimmed, each with the
-  level its tier needs, under "level 15: the boat as bought" (a raft 1, a skiff 15, a sloop 50).
-- **What you can build now**, each with a green dot and one short line saying what it does.
+- **Suggested** (the default) lists what helps most players: the parts, the facilities on the boat, and the
+  facilities the Barracuda Trials and salvaging want.
+- **All** lists everything that fits the boat: the built parts open, every tier of every part, and every facility a
+  free spot can take that is not on the boat yet, each tier its own row, marked "optional". The choice is kept (the
+  setting "Show every build").
+
+- **Built**, folded into one line ("9 built ›") in Suggested; click it to open the built parts in place, dimmed, each
+  with the level its tier needs, under "level 15: the boat as bought" (a raft 1, a skiff 15, a sloop 50). Click a
+  built part to open it: what it gives the boat, its tiers, what is next ("upgrade available: adamant", "Next:
+  adamant at 72" or "top tier" - a click opens that row) and the wiki link.
+- **What you can build now**, each with a green dot and a short line saying what it does (on a second line when it
+  is long; it is never cut off mid-phrase).
 - **A dashed amber line**, "Sailing lvl 70, you are here".
 - **Later**: every higher tier at its level, and a facility the boat does not have that a free hotspot takes (an
   inoculation station, a wind catcher, a crystal extractor, a salvaging hook, a salvaging station). A row shows the
@@ -133,6 +143,7 @@ In RuneLite's settings for the plugin, and in the panel's own settings menu (the
 - **Count inventory** (on): materials you carry count as owned, as well as your bank.
 - **Hide quest boats** (on): boats lent to you by a quest are not shown.
 - **Right-click: Open in wiki** (on).
+- **Show every build** (off): the build list's All - everything that fits the boat, not only the suggestions.
 - **Text size** (150%): makes all of the panel's text bigger or smaller together, from 75% to 200%.
 - **Show only the materials in the bank** (on): with a row's inventory check lit, your bank shows only that part's
   materials. Needs RuneLite's Bank Tags plugin on.

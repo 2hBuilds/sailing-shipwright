@@ -31,7 +31,7 @@ public class RecommendTest
 	/** The rows of a boat, as the engine lists them (the road is built from these). */
 	private List<Recommend.Row> rowsOf(PanelModel.BoatView v)
 	{
-		return Recommend.rows(v.boat, v.upgrades, levelsUsed, Recommend.unlocks(game));
+		return Recommend.rows(v.boat, v.upgrades, levelsUsed, Recommend.unlocks(game), false);
 	}
 
 	/** The levels of the model last built (the rows depend on them). */

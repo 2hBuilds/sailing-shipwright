@@ -160,12 +160,21 @@ final class BuildList
 	/** A line of words set to fit with no ellipsis: the font steps down, then trailing clauses go. */
 	static final class Fitted
 	{
+		/** The first (or only) line. */
 		final String text;
+		/** Every line: one, or two when a short line wraps. */
+		final List<String> lines;
 		final Font font;
 
 		Fitted(String text, Font font)
 		{
-			this.text = text;
+			this(Collections.singletonList(text), font);
+		}
+
+		Fitted(List<String> lines, Font font)
+		{
+			this.text = lines.isEmpty() ? "" : lines.get(0);
+			this.lines = lines;
 			this.font = font;
 		}
 	}
@@ -243,10 +252,206 @@ final class BuildList
 		return Math.round(w - 8f - new Gutter(ink).words);
 	}
 
-	/** A row's short line, set to fit its room with no ellipsis. */
+	/** The room a spot option's short line has, left of the panel's right margin, in layout units. */
+	static int optionRoom(Ink ink, int w)
+	{
+		return Math.round(w - 8f - new Gutter(ink).aWords);
+	}
+
+	/** What starts the short line of a facility nothing suggests (only the list of everything has one). */
+	static final String OPTIONAL = "optional · ";
+	/** The dim grey of that word. */
+	static final Color OPTIONAL_INK = new Color(150, 165, 185);
+
+	/** The words a short line never ends on: a line that would is given the word less. */
+	private static final java.util.Set<String> DANGLING = new java.util.HashSet<>(java.util.Arrays.asList(
+		"the", "of", "a", "an", "to", "with", "from", "for", "and", "or", "in", "on", "at", "by", "as"));
+	/** What each line after the first of a short line adds to a row's height, and the step between baselines. */
+	static final float SHORT_EXTRA = 8f;
+	/** The most lines a short line takes: two, and a third only where the panel is too narrow for two at the smallest size. */
+	static final int MOST_LINES = 3;
+
+	/** Whether {@code s} ends on a word that cannot end a line ("the", "of", "to", ...). */
+	static boolean dangles(String s)
+	{
+		final String t = s.trim();
+		final int space = t.lastIndexOf(' ');
+		return DANGLING.contains((space < 0 ? t : t.substring(space + 1)).toLowerCase(java.util.Locale.ROOT));
+	}
+
+	/** {@code s} without the words that cannot end a line. */
+	private static String undangled(String s)
+	{
+		String t = s.trim();
+		while (dangles(t) && t.indexOf(' ') > 0)
+		{
+			t = t.substring(0, t.lastIndexOf(' ')).trim();
+		}
+		return t;
+	}
+
+	/** A row's short line, set to fit the room right of its picture; an optional row's starts with "optional · ". */
 	static Fitted lineFor(Ink ink, Recommend.Row r, int w)
 	{
-		return fit(ink, r.line, Ink.ui(SHORT, false, 0f), wordsRoom(ink, w));
+		return shortFor(ink, r, wordsRoom(ink, w));
+	}
+
+	/**
+	 * A short line set in {@code room} units, never stopped in the middle of a phrase. A line that fits (the type may
+	 * step down by {@link #STEP_DOWN}) is one line. Else a line of clauses gives up whole trailing clauses, as it always
+	 * has. Else it goes on a second line at a word boundary, at the same size; when two lines are not enough the type
+	 * steps down to the floor, and as the very last resort whole trailing words go (never leaving "the", "of", ... at the
+	 * end).
+	 */
+	static Fitted shortFor(Ink ink, Recommend.Row r, int room)
+	{
+		final Font base = Ink.ui(SHORT, false, 0f);
+		final String prefix = r.optional ? OPTIONAL : "";
+		final float floor = base.getSize2D() - STEP_DOWN;
+		String body = r.line;
+		Font sized = ink.shrinkTo(prefix + body, base, room, floor);
+		if (ink.textWidth(sized, prefix + body) <= room)
+		{
+			return new Fitted(prefix + body, sized);
+		}
+		while (true)
+		{
+			final int cut = Math.max(body.lastIndexOf(" · "), body.lastIndexOf(", "));
+			if (cut <= 0)
+			{
+				break;
+			}
+			body = body.substring(0, cut).replaceAll("\\s*→$", "");
+			sized = ink.shrinkTo(prefix + body, base, room, floor);
+			if (ink.textWidth(sized, prefix + body) <= room)
+			{
+				return new Fitted(prefix + body, sized);
+			}
+		}
+		// One clause left that does not fit: two lines at the same size, then smaller, down to the floor (9 px at 150 %);
+		// only when two are not enough at the floor does it take a third, at the largest size that holds it.
+		final String text = prefix + body;
+		for (int most = 2; most <= MOST_LINES; most++)
+		{
+			for (float size = base.getSize2D(); size >= Ink.SMALL_FLOOR - 0.001f; size -= 0.2f)
+			{
+				final Font f = base.deriveFont(size);
+				final List<String> lines = ink.wrap(text, f, room);
+				if (lines.size() <= most && lines.stream().allMatch(l -> ink.textWidth(f, l) <= room))
+				{
+					return new Fitted(lines, f);
+				}
+			}
+		}
+		// The last resort: whole words go from the end until two lines hold it.
+		final Font f = base.deriveFont(Ink.SMALL_FLOOR);
+		String t = text;
+		while (t.indexOf(' ') > 0)
+		{
+			t = t.substring(0, t.lastIndexOf(' '));
+			final String kept = undangled(t);
+			final List<String> lines = ink.wrap(kept, f, room);
+			if (lines.size() <= MOST_LINES && lines.stream().allMatch(l -> ink.textWidth(f, l) <= room))
+			{
+				return new Fitted(lines, f);
+			}
+		}
+		return new Fitted(text, f);
+	}
+
+	/** Draws a row's short line from {@code x}: the word "optional" in its dim grey, the rest in the label blue. */
+	private static void shortLine(Ink ink, Recommend.Row r, Fitted line, float x, float base)
+	{
+		for (int i = 0; i < line.lines.size(); i++)
+		{
+			final String text = line.lines.get(i);
+			final float y = base + i * SHORT_EXTRA;
+			if (i == 0 && r.optional && text.startsWith(OPTIONAL))
+			{
+				final float after = ink.textAt(OPTIONAL, line.font, OPTIONAL_INK, x, y);
+				ink.textAt(text.substring(OPTIONAL.length()), line.font, SHORT_INK, after, y);
+			}
+			else
+			{
+				ink.textAt(text, line.font, i == 0 && r.optional && !text.contains(" · ") ? OPTIONAL_INK : SHORT_INK, x, y);
+			}
+		}
+	}
+
+	/** What a row's line adds to its height: nothing for one line, {@link #SHORT_EXTRA} for each line after it. */
+	private static float extraFor(Fitted line)
+	{
+		return (line.lines.size() - 1) * SHORT_EXTRA;
+	}
+
+	/** The words of the switch's two cells. */
+	static final String SUGGESTED = "Suggested";
+	static final String ALL = "All";
+	static final String TIP_SUGGESTED = "Show only the suggestions";
+	static final String TIP_ALL = "Show everything that fits this boat";
+	private static final float CELL_PAD = 3.2f;
+	private static final float CELL_H = 9f;
+
+	/** The width of the switch's two cells together, in layout units. */
+	private static float switchWidth(Ink ink)
+	{
+		final Font f = Ink.ui(SMALL, false, 0f);
+		return Ink.width(ink.g, f, SUGGESTED) + Ink.width(ink.g, f, ALL) + 4 * CELL_PAD;
+	}
+
+	/**
+	 * The "Suggested | All" switch, its right edge at {@code right}, the words on {@code base}: the cell in force filled
+	 * amber with dark words, the other outlined in amber. Each cell is a button with a tip.
+	 */
+	private static void paintSwitch(Ink ink, float right, float base)
+	{
+		final Font f = Ink.ui(SMALL, false, 0f);
+		final float sw = Ink.width(ink.g, f, SUGGESTED) + 2 * CELL_PAD;
+		final float aw = Ink.width(ink.g, f, ALL) + 2 * CELL_PAD;
+		final float x0 = right - sw - aw;
+		final float y = base - 6.6f;
+		final boolean all = ink.listAll;
+		if (ink.paint)
+		{
+			final Rectangle2D.Float left = new Rectangle2D.Float(x0, y, sw, CELL_H);
+			final Rectangle2D.Float rightCell = new Rectangle2D.Float(x0 + sw, y, aw, CELL_H);
+			ink.g.setColor(Ink.AMBER);
+			ink.g.fill(all ? rightCell : left);
+			ink.g.setStroke(new BasicStroke(1f / ink.zoom));
+			ink.g.draw(left);
+			ink.g.draw(rightCell);
+			ink.g.setStroke(Ink.THIN);
+		}
+		ink.textAt(SUGGESTED, f, all ? Ink.AMBER : Ink.AMBER_INK, x0 + CELL_PAD, base);
+		ink.textAt(ALL, f, all ? Ink.AMBER_INK : Ink.AMBER, x0 + sw + CELL_PAD, base);
+		ink.button(new Rectangle(Math.round(x0), Math.round(y), Math.round(sw), Math.round(CELL_H) + 1),
+			() -> ink.setListAll.accept(false), HoverCard.Content.tip(TIP_SUGGESTED, ""));
+		ink.button(new Rectangle(Math.round(x0 + sw), Math.round(y), Math.round(aw), Math.round(CELL_H) + 1),
+			() -> ink.setListAll.accept(true), HoverCard.Content.tip(TIP_ALL, ""));
+	}
+
+	/** Whether the "N built" line's words and the count fit one line, and where the built words start when they do. */
+	private static float foldBuiltX(Ink ink, Recommend.Road road, int w)
+	{
+		final Font f = Ink.ui(SMALL, false, 0f);
+		final String count = readyWords(road);
+		final float countW = count.isEmpty() ? 0 : Ink.width(ink.g, f, count);
+		final float builtW = road.built.isEmpty() ? 0 : Ink.width(ink.g, f, builtWords(road.built.size(), true));
+		final float words = new Gutter(ink).words;
+		for (float x : new float[]{words, A_PICTURE + 1f})
+		{
+			if (x + builtW + (countW > 0 && builtW > 0 ? 6f : 0f) + countW <= w - 8f)
+			{
+				return x;
+			}
+		}
+		return -1;
+	}
+
+	/** The height of the "N built" line: one line, or two when the count has to go under the words. */
+	private static float foldHeight(Ink ink, Recommend.Road road, int w)
+	{
+		return foldBuiltX(ink, road, w) >= 0 ? BOUGHT : BOUGHT + 8f;
 	}
 
 	/** A row's name set to fit: its size, stepping down to {@link #NAME_MIN}, then wrapped to a second line. */
@@ -326,7 +531,7 @@ final class BuildList
 	/** Paints the title and the box from {@code top}; returns the y under the box (and its foot margin). */
 	static int paint(Ink ink, PanelModel model, PanelModel.BoatView view, int top, int w)
 	{
-		final Recommend.Road road = view.road;
+		final Recommend.Road road = view.roadFor(ink.listAll);
 		final boolean spotAnswer = ink.answerSpot >= 0;
 		final boolean statAnswer = !spotAnswer && ink.pinnedStat != null;
 		final Font head = Ink.ui(TITLE, false, 0.3f);
@@ -360,21 +565,16 @@ final class BuildList
 		}
 		else
 		{
-			ink.text("WHAT TO BUILD NEXT", head, Ink.AMBER, 2, titleBase);
-			if (!readyWords(road).isEmpty())
+			final int titleEnd = ink.text("WHAT TO BUILD NEXT", head, Ink.AMBER, 2, titleBase);
+			// The switch sits at the right of the title; when it does not fit there it goes on the line under it.
+			if (titleEnd + 6 + switchWidth(ink) <= w - 5)
 			{
-				final String ready = readyWords(road);
-				final int room = Math.round(w - 5 - 2 - Ink.width(ink.g, head, "WHAT TO BUILD NEXT") - 6);
-				final Font sized = ink.shrinkTo(ready, head, room, Ink.SMALL_FLOOR);
-				if (ink.textWidth(sized, ready) <= room)
-				{
-					ink.textRight(ready, sized, Ink.GREEN, w - 5, titleBase);
-				}
-				else
-				{
-					ink.text(ready, ink.shrinkTo(ready, head, w - 6, Ink.SMALL_FLOOR), Ink.GREEN, 2, titleBase + 9);
-					extra = 9;
-				}
+				paintSwitch(ink, w - 5, titleBase);
+			}
+			else
+			{
+				paintSwitch(ink, w - 5, titleBase + 11);
+				extra = 11;
 			}
 		}
 		final int listTop = top + 11 + extra;
@@ -389,7 +589,7 @@ final class BuildList
 			final List<Recommend.Row> options = view.spotRows.getOrDefault(ink.answerSpot, Collections.emptyList());
 			for (Recommend.Row r : options)
 			{
-				items.add(new Item(T_OPTION, r, STOP));
+				items.add(new Item(T_OPTION, r, STOP + extraFor(shortFor(ink, r, optionRoom(ink, w)))));
 			}
 			if (options.isEmpty())
 			{
@@ -419,9 +619,9 @@ final class BuildList
 		{
 			layout.builtCount = road.built.size();
 			layout.builtShown = ink.builtOpen || road.built.isEmpty();
-			if (!road.built.isEmpty())
+			if (!road.built.isEmpty() || !road.now.isEmpty())
 			{
-				items.add(new Item(T_FOLD, null, BOUGHT));
+				items.add(new Item(T_FOLD, null, foldHeight(ink, road, w)));
 			}
 			if (layout.builtShown)
 			{
@@ -433,7 +633,7 @@ final class BuildList
 			}
 			for (Recommend.Row r : road.now)
 			{
-				items.add(new Item(T_NOW, r, STOP));
+				items.add(new Item(T_NOW, r, STOP + extraFor(lineFor(ink, r, w))));
 			}
 			items.add(new Item(T_LINE, null, hereHeight(ink, model, w)));
 			if (road.lockedHidden)
@@ -444,7 +644,7 @@ final class BuildList
 			{
 				for (Recommend.Row r : road.levels)
 				{
-					items.add(new Item(T_LEVEL, r, STOP));
+					items.add(new Item(T_LEVEL, r, STOP + extraFor(lineFor(ink, r, w))));
 				}
 				items.add(new Item(T_END, null, NOTE));
 			}
@@ -454,7 +654,7 @@ final class BuildList
 		{
 			it.top = cy;
 			cy += it.height;
-			final boolean opens = it.type == T_NOW || it.type == T_LEVEL || it.type == T_OPTION;
+			final boolean opens = it.type == T_NOW || it.type == T_LEVEL || it.type == T_OPTION || it.type == T_BUILT;
 			if (it.row != null && opens)
 			{
 				if (it.row.id().equals(ink.openId))
@@ -463,10 +663,6 @@ final class BuildList
 					cy += it.block;
 				}
 				layout.tops.put(it.row.id(), new float[]{listTop + it.top, it.height + it.block});
-			}
-			else if (it.row != null && it.type == T_BUILT)
-			{
-				layout.tops.put(it.row.id(), new float[]{listTop + it.top, it.height});
 			}
 			if (it.type == T_NOW && layout.nowTop < 0)
 			{
@@ -489,13 +685,17 @@ final class BuildList
 			switch (it.type)
 			{
 				case T_FOLD:
-					fold(ink, layout, w, sy);
+					fold(ink, layout, road, w, sy);
 					break;
 				case T_BOUGHT:
 					dimLine(ink, boughtWords(road), new Gutter(ink).words, sy + 8.6f, w);
 					break;
 				case T_BUILT:
-					built(ink, model, it.row, w, sy, it.row.id().equals(ink.outlineId));
+					built(ink, model, it.row, w, sy, it.row.id().equals(ink.outlineId), it.row.id().equals(ink.openId));
+					if (it.block > 0)
+					{
+						RowDetails.paint(ink, model, view, it.row, 1f, sy, w - 6f, it.height);
+					}
 					break;
 				case T_NOW:
 				case T_LEVEL:
@@ -510,7 +710,7 @@ final class BuildList
 					}
 					if (it.block > 0)
 					{
-						RowDetails.paint(ink, model, view, it.row, 1f, sy, w - 6f);
+						RowDetails.paint(ink, model, view, it.row, 1f, sy, w - 6f, it.height);
 					}
 					break;
 				case T_STEP:
@@ -531,13 +731,24 @@ final class BuildList
 	}
 
 	/** The dim "7 built ›" line that folds the built rows away; open it reads "7 built ▾". The whole row is the button. */
-	private static void fold(Ink ink, Layout layout, int w, float sy)
+	private static void fold(Ink ink, Layout layout, Recommend.Road road, int w, float sy)
 	{
-		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(BOUGHT));
-		layout.builtLine = rr;
-		ink.rowHighlight(rr);
-		dimLine(ink, builtWords(layout.builtCount, ink.builtOpen), new Gutter(ink).words, sy + 8.6f, w);
-		ink.region(rr, () -> ink.toggleBuilt.run(), Collections.emptyList());
+		final Font f = Ink.ui(SMALL, false, 0f);
+		final String count = readyWords(road);
+		final float x = foldBuiltX(ink, road, w);
+		if (!road.built.isEmpty())
+		{
+			final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(BOUGHT));
+			layout.builtLine = rr;
+			ink.rowHighlight(rr);
+			ink.textAt(builtWords(layout.builtCount, ink.builtOpen), f, Ink.LINE_DIM, x >= 0 ? x : A_PICTURE + 1f, sy + 8.6f);
+			ink.region(rr, () -> ink.toggleBuilt.run(), Collections.emptyList());
+		}
+		if (!count.isEmpty())
+		{
+			// At the right end of the line; under the built words when the two do not fit one line.
+			ink.textAt(count, f, Ink.GREEN, w - 8f - Ink.width(ink.g, f, count), x >= 0 ? sy + 8.6f : sy + 16.6f);
+		}
 	}
 
 	/** The road's vertical line behind the dots, broken at the dashed line. */
@@ -621,9 +832,14 @@ final class BuildList
 	}
 
 	/** Something already on the boat: small and dim, with a tick. */
-	private static void built(Ink ink, PanelModel model, Recommend.Row r, int w, float sy, boolean outlined)
+	private static void built(Ink ink, PanelModel model, Recommend.Row r, int w, float sy, boolean outlined, boolean open)
 	{
 		final Gutter gut = new Gutter(ink);
+		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(BUILT));
+		if (!open)
+		{
+			ink.rowHighlight(rr);
+		}
 		if (ink.paint && outlined)
 		{
 			ink.g.setColor(Ink.AMBER);
@@ -656,15 +872,16 @@ final class BuildList
 			ink.textAt(named.lines.get(0), named.font, Ink.MUTED, gut.words, sy + 8f);
 			ink.textAt(named.lines.get(1), named.font, Ink.MUTED, gut.words, sy + 15.4f);
 		}
-		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(BUILT));
-		ink.region(rr, null, PartCard.wiki(model, r.part.name));
+		final String id = r.id();
+		ink.region(rr, () -> ink.openRow.accept(id), PartCard.wiki(model, r.part.name));
 	}
 
 	/** A row to build now (a green dot) or at a level (an amber ring): the picture, the name, what it does. */
 	private static void stop(Ink ink, PanelModel model, Recommend.Row r, boolean now, int w, float sy, boolean open)
 	{
 		final Gutter gut = new Gutter(ink);
-		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(STOP));
+		final Fitted line = lineFor(ink, r, w);
+		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(STOP + extraFor(line)));
 		if (!open)
 		{
 			ink.rowHighlight(rr);
@@ -695,8 +912,7 @@ final class BuildList
 		picture(ink, model, r, gut.picture, sy + (STOP - gut.picH) / 2f, gut.picW, gut.picH, false);
 		final Named named = named(ink, r.name, NAME, wordsRoom(ink, w));
 		final float lineBase = drawName(ink, named, Ink.WHITE, gut.words, sy, 11f, 8.2f, 23.4f, 24.6f);
-		final Fitted line = lineFor(ink, r, w);
-		ink.textAt(line.text, line.font, SHORT_INK, gut.words, lineBase);
+		shortLine(ink, r, line, gut.words, lineBase);
 		final String id = r.id();
 		ink.region(rr, () -> ink.openRow.accept(id), PartCard.wiki(model, r.part.name));
 	}
@@ -732,19 +948,19 @@ final class BuildList
 	/** One thing that fits a free spot: the picture, the name, what it does, and "build" or its level at the right. */
 	private static void option(Ink ink, PanelModel model, Recommend.Row r, int w, float sy, boolean open)
 	{
-		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(STOP));
+		final Gutter gut = new Gutter(ink);
+		final Fitted line = shortFor(ink, r, optionRoom(ink, w));
+		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(STOP + extraFor(line)));
 		if (!open)
 		{
 			ink.rowHighlight(rr);
 		}
-		final Gutter gut = new Gutter(ink);
 		picture(ink, model, r, A_PICTURE, sy + (STOP - gut.picH) / 2f, gut.picW, gut.picH, false);
 		final float right = w - 8f;
 		final float left = pill(ink, r.ready ? "build" : r.level, r.ready, right, sy + 3.8f);
 		final Named named = named(ink, r.name, NAME, Math.round(left - 3f - gut.aWords));
 		final float lineBase = drawName(ink, named, Ink.WHITE, gut.aWords, sy, 11f, 8.2f, 23.4f, 24.6f);
-		final Fitted line = fit(ink, r.line, Ink.ui(SHORT, false, 0f), Math.round(right - gut.aWords));
-		ink.textAt(line.text, line.font, SHORT_INK, gut.aWords, lineBase);
+		shortLine(ink, r, line, gut.aWords, lineBase);
 		final String id = r.id();
 		ink.region(rr, () -> ink.openRow.accept(id), PartCard.wiki(model, r.part.name));
 	}

@@ -3,8 +3,10 @@ package com.sailingshipwright;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import net.runelite.api.gameval.DBTableID;
 
 /**
@@ -72,10 +74,22 @@ final class Recommend
 		/** What it does in one short line (the changes against what is built, else a plain sentence). */
 		final String line;
 
+		/** true: a facility the boat does not have and nothing suggests; only the list that shows everything has it. */
+		final boolean optional;
+
 		Row(String key, String tag, Part part, String head, String tier, boolean ready, String when, int times, String does,
 			String why, String needs, int picture, Kind kind, String level, Upgrade upgrade, int hotspot, String gatherKey,
 			String name, String line)
 		{
+			this(key, tag, part, head, tier, ready, when, times, does, why, needs, picture, kind, level, upgrade, hotspot,
+				gatherKey, name, line, false);
+		}
+
+		Row(String key, String tag, Part part, String head, String tier, boolean ready, String when, int times, String does,
+			String why, String needs, int picture, Kind kind, String level, Upgrade upgrade, int hotspot, String gatherKey,
+			String name, String line, boolean optional)
+		{
+			this.optional = optional;
 			this.kind = kind;
 			this.level = level;
 			this.upgrade = upgrade;
@@ -242,9 +256,9 @@ final class Recommend
 
 	/**
 	 * The rows for a boat: what can be built now first, in the boat's own order; then what needs a level, the
-	 * nearest first.
+	 * nearest first. With {@code all}, every facility a free spot takes that is not on the boat has its tiers listed too.
 	 */
-	static List<Row> rows(Boat boat, List<Upgrade> upgrades, Levels levels, List<Unlock> unlocks)
+	static List<Row> rows(Boat boat, List<Upgrade> upgrades, Levels levels, List<Unlock> unlocks, boolean all)
 	{
 		final List<Row> ready = new ArrayList<>();
 		final List<Row> locked = new ArrayList<>();
@@ -267,9 +281,92 @@ final class Recommend
 				(row.ready ? ready : locked).add(row);
 			}
 		}
+		if (all)
+		{
+			final Set<String> have = new HashSet<>();
+			for (Row r : ready)
+			{
+				have.add(r.id());
+			}
+			for (Row r : locked)
+			{
+				have.add(r.id());
+			}
+			for (String family : freeFamilies(boat))
+			{
+				final boolean suggested = missed(boat, family, levels, unlocks) != null;
+				for (Row r : spotTiers(boat, family, levels, unlocks, !suggested))
+				{
+					if (have.add(r.id()))
+					{
+						(r.ready ? ready : locked).add(r);
+					}
+				}
+			}
+		}
 		locked.sort((a, b) -> Integer.compare(UpgradeFinder.gap(a.part, levels), UpgradeFinder.gap(b.part, levels)));
 		ready.addAll(locked);
 		return Collections.unmodifiableList(ready);
+	}
+
+	/** The facility kinds some free hotspot takes that are not on the boat, in the order the spots list them. */
+	private static List<String> freeFamilies(Boat boat)
+	{
+		final List<String> out = new ArrayList<>();
+		for (Boat.Hotspot h : boat.hotspots)
+		{
+			if (!h.free())
+			{
+				continue;
+			}
+			for (Part p : h.options)
+			{
+				final String family = p.family();
+				if (boat.built(family) == 0 && !out.contains(family))
+				{
+					out.add(family);
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Every tier of one facility kind that the first free spot taking it offers, as its own row: the best tier that can
+	 * be built as a row to build now (the lower ones are skipped, as the road skips them for a part), every tier above it
+	 * at its level; all at a level when none can be built.
+	 */
+	private static List<Row> spotTiers(Boat boat, String family, Levels levels, List<Unlock> unlocks, boolean optional)
+	{
+		for (Boat.Hotspot h : boat.hotspots)
+		{
+			if (!h.free())
+			{
+				continue;
+			}
+			final List<Part> tiers = new ArrayList<>();
+			int best = -1;
+			for (Part p : h.options)
+			{
+				if (family.equals(p.family()))
+				{
+					tiers.add(p);
+					best = p.buildable(levels) ? tiers.size() - 1 : best;
+				}
+			}
+			if (tiers.isEmpty())
+			{
+				continue;
+			}
+			final List<Row> out = new ArrayList<>();
+			for (int i = Math.max(best, 0); i < tiers.size(); i++)
+			{
+				final Part tier = tiers.get(i);
+				out.add(spotRow(boat, h.index, tier, i == best, tier.name, levels, unlocks, optional));
+			}
+			return out;
+		}
+		return Collections.emptyList();
 	}
 
 
@@ -340,8 +437,15 @@ final class Recommend
 			return out;
 		}
 
-		/** The row with this id, or null. */
+		/** The row with this id (one that opens, or a built one), or null. */
 		Row find(String id)
+		{
+			final Row open = findOpenable(id);
+			return open != null ? open : builtRow(id);
+		}
+
+		/** The row to build now or at a level with this id, or null. */
+		Row findOpenable(String id)
 		{
 			if (id == null)
 			{
@@ -421,7 +525,14 @@ final class Recommend
 	 */
 	static Road road(Boat boat, List<Upgrade> upgrades, Levels levels, List<Unlock> unlocks, boolean showLocked)
 	{
-		final List<Row> all = rows(boat, upgrades, levels, unlocks);
+		return road(boat, upgrades, levels, unlocks, showLocked, false);
+	}
+
+	/** The same road; with {@code everything}, the facilities the free spots take that are not on the boat are in it too. */
+	static Road road(Boat boat, List<Upgrade> upgrades, Levels levels, List<Unlock> unlocks, boolean showLocked,
+		boolean everything)
+	{
+		final List<Row> all = rows(boat, upgrades, levels, unlocks, everything);
 		final List<Row> now = new ArrayList<>();
 		final List<Row> later = new ArrayList<>();
 		for (Row r : all)
@@ -516,12 +627,18 @@ final class Recommend
 	 */
 	static Row spotRow(Boat boat, int hotspot, Part tier, boolean can, String name, Levels levels, List<Unlock> unlocks)
 	{
+		return spotRow(boat, hotspot, tier, can, name, levels, unlocks, false);
+	}
+
+	private static Row spotRow(Boat boat, int hotspot, Part tier, boolean can, String name, Levels levels, List<Unlock> unlocks,
+		boolean optional)
+	{
 		return new Row("S:" + hotspot, null, tier, tier.name, "", can,
 			can ? "ready" : "lvl " + Ladder.unlocks(tier, levels), 1,
 			does(tier, StatDelta.between(null, tier), true), why(boat, null, tier.family(), null, tier), needs(tier, unlocks),
 			PartPictures.item(tier), can ? Kind.NOW : Kind.LEVEL,
 			can ? "" : Ladder.roadLevel(tier, levels), null, hotspot, PanelModel.key(boat, hotspot, tier),
-			name, shortLine(null, tier));
+			name, shortLine(null, tier), optional);
 	}
 
 	/** What fits a free spot, one row an option (the best tier you can build, else the first tier and its level). */

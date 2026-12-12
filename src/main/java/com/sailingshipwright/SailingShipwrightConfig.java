@@ -24,6 +24,7 @@ public interface SailingShipwrightConfig extends Config
 	String TEXT_SIZE = "textSize";
 	String FILTER_BANK = "filterBank";
 	String SIDEBAR_ICON = "sidebarIcon";
+	String LIST_ALL = "listAll";
 
 	@ConfigItem(
 		keyName = SHOW_LOCKED,
@@ -102,6 +103,17 @@ public interface SailingShipwrightConfig extends Config
 	default boolean filterBank()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = LIST_ALL,
+		name = "Show every build",
+		description = "The build list shows everything that fits the boat, not only the suggestions.",
+		position = 9
+	)
+	default boolean listAll()
+	{
+		return false;
 	}
 
 	@ConfigItem(

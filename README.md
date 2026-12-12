@@ -77,6 +77,32 @@
 <tr>
 <td valign="top">
 
+## Suggested or All
+
+- **Suggested** lists what helps most: your parts, your facilities, and what the Barracuda Trials and salvaging want.
+- **All** lists everything that fits your boat: every tier of every part, and every facility your free spots can take, marked optional.
+- **Built parts open too.** Click one for what it gives your boat, its tiers, what is next and the wiki link.
+- **Long lines wrap** onto a second line instead of being shortened.
+
+</td>
+<td width="28"></td>
+<td align="right" valign="top" width="235">
+
+<br>
+
+<img width="235" src="images/hub-4-all-list.png" alt="The build list on All: the built parts, what you can build now with optional facilities, and the levels ahead">
+
+</td>
+</tr>
+</table>
+
+<br>
+
+<table width="100%">
+<tr><td colspan="3"><img width="930" height="1" src="images/divider.png" alt=""></td></tr>
+<tr>
+<td valign="top">
+
 ## Inventory check
 
 - **Click "check inventory"** in an opened row. It reads "checking inventory" while it is on.

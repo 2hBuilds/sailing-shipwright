@@ -29,14 +29,30 @@ final class PanelModel
 		/** The boat's whole road: what is built, what can be built now, what every later level brings. */
 		final Recommend.Road road;
 
+		/** The same road with everything that fits the boat in it (the list's "All"); the suggested road when not told. */
+		final Recommend.Road allRoad;
+
 		BoatView(Boat boat, Stats totals, List<Upgrade> upgrades, Map<Integer, List<Recommend.Row>> spotRows,
 			Recommend.Road road)
 		{
+			this(boat, totals, upgrades, spotRows, road, road);
+		}
+
+		BoatView(Boat boat, Stats totals, List<Upgrade> upgrades, Map<Integer, List<Recommend.Row>> spotRows,
+			Recommend.Road road, Recommend.Road allRoad)
+		{
+			this.allRoad = allRoad;
 			this.road = road;
 			this.boat = boat;
 			this.totals = totals;
 			this.upgrades = Collections.unmodifiableList(upgrades);
 			this.spotRows = Collections.unmodifiableMap(spotRows);
+		}
+
+		/** The road the list shows: everything that fits the boat when {@code all}, else the suggestions. */
+		Recommend.Road roadFor(boolean all)
+		{
+			return all ? allRoad : road;
 		}
 
 		/** How many things can be built now: the road's "n ready", which the tabs count too. */
@@ -141,6 +157,7 @@ final class PanelModel
 			}
 			// What fits a free spot, and a facility that is not built yet, further off than the spots show.
 			final List<Recommend.Row> rows = new ArrayList<>(v.road.openable());
+			rows.addAll(v.allRoad.openable());
 			v.spotRows.values().forEach(rows::addAll);
 			for (Recommend.Row r : rows)
 			{
@@ -245,8 +262,10 @@ final class PanelModel
 				lastIndex = views.size();
 			}
 			final Recommend.Road road = Recommend.road(boat, upgrades, levels, unlocks, config.showLocked());
+			final Recommend.Road allRoad = Recommend.road(boat, upgrades, levels, unlocks, config.showLocked(), true);
 			final List<Recommend.Row> shown = new ArrayList<>(road.built);
 			shown.addAll(road.openable());
+			shown.addAll(allRoad.openable());
 			spots.values().forEach(shown::addAll);
 			for (Recommend.Row r : shown)
 			{
@@ -254,7 +273,7 @@ final class PanelModel
 				nameAll(game, names, pictures, stackable, r.part);
 				picture(game, pictures, r.picture);
 			}
-			views.add(new BoatView(boat, totals, upgrades, spots, road));
+			views.add(new BoatView(boat, totals, upgrades, spots, road, allRoad));
 		}
 		final Holdings h = new Holdings(holdings, config.countInventory());
 		return new PanelModel(true, levels, fleet.owned(), views, defaultIndex >= 0 ? defaultIndex : lastIndex,

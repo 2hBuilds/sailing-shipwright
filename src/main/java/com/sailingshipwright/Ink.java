@@ -168,6 +168,11 @@ final class Ink
 	Runnable toggleBuilt = () ->
 	{
 	};
+	/** Whether the list shows everything that fits the boat (its "All" switch), and how a click on the switch reaches the view. */
+	boolean listAll;
+	java.util.function.Consumer<Boolean> setListAll = all ->
+	{
+	};
 	/** What the last pass of the build list laid out (where the rows sit on the page); read by the view. */
 	BuildList.Layout layout;
 
@@ -614,6 +619,8 @@ final class Ink
 		m.openRow = openRow;
 		m.openId = openId;
 		m.builtOpen = builtOpen;
+		m.listAll = listAll;
+		m.setListAll = setListAll;
 		m.toggleBuilt = toggleBuilt;
 		m.answerSpot = answerSpot;
 		m.back = back;

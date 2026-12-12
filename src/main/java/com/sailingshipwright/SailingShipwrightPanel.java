@@ -93,6 +93,8 @@ public class SailingShipwrightPanel extends PluginPanel
 		this.view = new ShipwrightView(LinkBrowser::browse, gatherClick);
 		view.setDrawingsHidden(config.hideDrawings());
 		view.onDrawingsToggle(hidden -> write.accept(SailingShipwrightConfig.HIDE_DRAWINGS, hidden));
+		view.setListAll(config.listAll());
+		view.onListAllToggle(all -> write.accept(SailingShipwrightConfig.LIST_ALL, all));
 
 		setLayout(new BorderLayout(0, 6));
 		setBackground(Ink.PANEL);
@@ -121,6 +123,12 @@ public class SailingShipwrightPanel extends PluginPanel
 	void setDrawingsHidden(boolean hidden)
 	{
 		view.setDrawingsHidden(hidden);
+	}
+
+	/** Shows the whole list or only the suggestions, from the stored setting (Swing thread). */
+	void setListAll(boolean all)
+	{
+		view.setListAll(all);
 	}
 
 	/** Shows a new model (Swing thread). */
@@ -345,6 +353,7 @@ public class SailingShipwrightPanel extends PluginPanel
 		popup.addSeparator();
 		addSwitch(popup, SailingShipwrightConfig.SHOW_LOCKED, "Show locked upgrades");
 		addSwitch(popup, SailingShipwrightConfig.HIDE_DRAWINGS, "Hide boat drawings");
+		addSwitch(popup, SailingShipwrightConfig.LIST_ALL, "Show every build");
 		addSwitch(popup, SailingShipwrightConfig.COUNT_INVENTORY, "Count inventory");
 		addSwitch(popup, SailingShipwrightConfig.HIDE_QUEST_BOATS, "Hide quest boats");
 		addSwitch(popup, SailingShipwrightConfig.WIKI_ON_RIGHT_CLICK, "Right-click: Open in wiki");
@@ -388,6 +397,8 @@ public class SailingShipwrightPanel extends PluginPanel
 				return config.showLocked();
 			case SailingShipwrightConfig.HIDE_DRAWINGS:
 				return config.hideDrawings();
+			case SailingShipwrightConfig.LIST_ALL:
+				return config.listAll();
 			case SailingShipwrightConfig.COUNT_INVENTORY:
 				return config.countInventory();
 			case SailingShipwrightConfig.HIDE_QUEST_BOATS:
