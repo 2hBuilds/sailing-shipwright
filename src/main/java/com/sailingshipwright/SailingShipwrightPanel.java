@@ -156,12 +156,12 @@ public class SailingShipwrightPanel extends PluginPanel
 			g.fillRect(0, 0, getWidth(), getHeight());
 			for (int x = 0; x < getWidth(); x += 8)
 			{
-				g.setColor(x % 40 == 0 ? Ink.GRID_MAJOR : Ink.GRID_MINOR);
+				g.setColor(x % Ink.GRID_SQUARE == 0 ? Ink.GRID_MAJOR : Ink.GRID_MINOR);
 				g.drawLine(x, 0, x, getHeight());
 			}
 			for (int y = 0; y < getHeight(); y += 8)
 			{
-				g.setColor(y % 40 == 0 ? Ink.GRID_MAJOR : Ink.GRID_MINOR);
+				g.setColor(y % Ink.GRID_SQUARE == 0 ? Ink.GRID_MAJOR : Ink.GRID_MINOR);
 				g.drawLine(0, y, getWidth(), y);
 			}
 		}

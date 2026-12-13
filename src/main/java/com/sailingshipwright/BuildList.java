@@ -19,7 +19,8 @@ import java.util.Map;
  * the page (the sidebar's own scroll bar scrolls it, the user, 2026-12-05) from level 1 to 99 - what is built (one
  * dim line that folds the built rows away), what can be built now, the dashed "you are here" line, then every later
  * tier at its level. A click on a row opens its details in place ({@link RowDetails}). Every size is the picture's
- * pixel size at 150 % text divided by 1.5, the layout unit.
+ * pixel size at 150 % text divided by 1.5, the layout unit - except a row's height: every row (and the dashed line)
+ * is one of the panel's grid squares, 40 real pixels, and starts on a major grid line ({@link #cell}).
  *
  * <p>The same place answers a tap on a free spot of the drawing (what fits it) and a click on a stat (what raises it):
  * its title line says which of the three it shows, and the two answers carry a "× back" that puts the road back.
@@ -34,17 +35,18 @@ final class BuildList
 
 	/** The "× back" button's height. */
 	static final int BACK_H = 11;
-	/** Row heights (the user could hardly read the first sizes, 2026-12-05): 44, 30, 18 and 22 px at 150 %. */
+	/**
+	 * The dim lines' height (18 px at 150 %). A row of the list is one grid square tall instead ({@link #cell}): the
+	 * user drew the panel's big grid lines round each row (2026-12-12, "make sure each option fits into what i drew as
+	 * a cell").
+	 */
 	private static final float BOUGHT = 18f / 1.5f;
-	private static final float BUILT = 30f / 1.5f;
-	static final float STOP = 44f / 1.5f;
 	/**
 	 * The short line under a row's name: 10.5 px at 150 % (the user, 2026-12-06: "at 150% its small"), the size of the
 	 * words in an opened row, in the label blue (a brighter blue was tried; the user: "i like the old color better").
 	 */
 	static final float SHORT = 10.5f / 1.5f;
 	static final Color SHORT_INK = Ink.LABEL;
-	private static final float LINE = 15f;
 	private static final float NOTE = 18f / 1.5f;
 	/** Type: the smallest words (9.6 px at 150 %), a row's name (11.4 px, down to 10), a level and the title (10.2). */
 	static final float SMALL = Ink.SMALL;
@@ -61,7 +63,6 @@ final class BuildList
 	private static final float A_PICTURE = 3f;
 	/** The road's line, the level beside it, the picture and the words, from the box's left edge. */
 	private static final float LX = 31f / 1.5f;
-	private static final float LEVEL_RIGHT = 22f / 1.5f;
 	private static final float PICTURE = 39.5f / 1.5f;
 	static final float WORDS = PICTURE + PIC_W + 3.5f;
 
@@ -84,9 +85,10 @@ final class BuildList
 		Gutter(Ink ink)
 		{
 			final float g = ink.gutter();
-			lx = LX * g;
-			// The level keeps its distance from the dot: the same 6 units at every size.
-			levelRight = lx - (LX - LEVEL_RIGHT);
+			// The line sits halfway between the level and the picture (the user's pick "C", 2026-12-13: the dot looked
+			// pushed towards its number, 4 px from it and 12 px from the picture).
+			lx = LX * g + LINE_SHIFT * g;
+			levelRight = lx - DOT / 2f - LEVEL_GAP;
 			picture = PICTURE * g;
 			picW = PIC_W * g;
 			picH = PIC_H * g;
@@ -96,11 +98,140 @@ final class BuildList
 			aWords = A_PICTURE + picW + 3.5f;
 		}
 	}
-	/** Where a dot sits down a stop row and a built row, and its size (about a quarter bigger than before). */
-	private static final float STOP_Y = 9f;
-	private static final float BUILT_Y = 10f;
-	private static final float DOT = 7.5f;
+	/** A dot's size: 8 px at 175 % (the user's pick from 4 to 13 px, 2026-12-13). */
+	static final float DOT = 8f / 1.75f;
+	/** How far the road's line sits right of where it was, so the dot has the same room on both sides. */
+	private static final float LINE_SHIFT = 3.5f / 1.5f;
+	/**
+	 * How far a row's part picture sits right of its box, 4 px at 175 % (the user's pick over their own screenshot,
+	 * 2026-12-13: the game's pictures fill their box to its left edge, so they sat against the dot). Its left edge then
+	 * lines up with a built row's smaller picture; the words do not move.
+	 */
+	static final float PICTURE_NUDGE = 4f / 1.75f;
+	/**
+	 * A level row's hollow ring: the label blue (the user's pick "D" of seven, 2026-12-13, after first taking "E", the
+	 * line blue); the level beside it stays amber, so a locked row still reads as locked.
+	 */
+	static final Color LEVEL_RING = Ink.LABEL;
+	/** The gap from a level's last digit to its dot: 7.5 px at 175 %. */
+	private static final float LEVEL_GAP = 7.5f / 1.75f;
+
+	/** The baseline that puts the drawn glyphs of {@code s} (not the font's line) on {@code mid}, as a dot beside it is. */
+	static float centred(Ink ink, Font f, String s, float mid)
+	{
+		if (s == null || s.isEmpty())
+		{
+			return mid;
+		}
+		final Rectangle2D b = f.createGlyphVector(ink.g.getFontRenderContext(), s).getVisualBounds();
+		return mid - (float) (b.getY() + b.getHeight() / 2);
+	}
+
+	/** An opened row's frame: from 1 unit in, to 1 unit short of the view's right edge, so both gaps are the same. */
+	static float frameWidth(Ink ink, int w)
+	{
+		return (ink.exactWidth > 0 ? ink.exactWidth : w) - 2f * FRAME_X;
+	}
+
+	/** Where an opened row's frame starts. */
+	static final float FRAME_X = 1f;
 	private static final float PAD = 4f / 1.5f;
+	/**
+	 * Inside a row's square the name and its short line stand as one tight block, centred on the row's middle: from the
+	 * name's baseline to the short line's, between a name's own lines, and between a short line's lines.
+	 */
+	private static final float NAME_TO_LINE = 8.6f;
+	private static final float NAME_STEP = 7.2f;
+	private static final float LINE_STEP = 7.6f;
+	/** The block's depth under the last baseline (descenders). */
+	private static final float BLOCK_FOOT = 1.6f;
+
+	/** One of the panel's big grid squares, in layout units: every row of the list is one (or, to wrap, two). */
+	static float cell(Ink ink)
+	{
+		return Ink.GRID_SQUARE / ink.zoom;
+	}
+
+	/**
+	 * How far down the page, in layout units, the next major grid line lies from {@code y} (on the page, in the list's
+	 * own units); nothing when {@code y} is on one. The view's top inside the panel is {@link Ink#gridTop}.
+	 */
+	private static float toGrid(Ink ink, float y)
+	{
+		final float abs = ink.gridTop + y * ink.zoom;
+		final float snapped = (float) Math.ceil((abs - 0.01f) / Ink.GRID_SQUARE) * Ink.GRID_SQUARE;
+		return (snapped - abs) / ink.zoom;
+	}
+
+	/** A row's height: one square, or two when its name or its short line takes more than one line. */
+	private static float rowHeight(Ink ink, int nameLines, int shortLines)
+	{
+		return cell(ink) * (nameLines > 1 || shortLines > 1 ? 2 : 1);
+	}
+
+	/**
+	 * Whether a thing of the list starts on a major grid line: every row, the dashed line and the end line. The dim
+	 * lines (the fold, "the boat as bought", the notes) go wherever they fall.
+	 */
+	private static boolean onGrid(int type)
+	{
+		return type == T_BUILT || type == T_NOW || type == T_LINE || type == T_LEVEL || type == T_END || type == T_OPTION
+			|| type == T_STEP;
+	}
+
+	/** The height of a row to build now or at a level. */
+	private static float stopHeight(Ink ink, Recommend.Row r, int w)
+	{
+		return rowHeight(ink, nameLines(rowNamed(ink, r.name, NAME, wordsRoom(ink, w))), lineFor(ink, r, w).lines.size());
+	}
+
+	/** A built row's name: the whole width right of its picture, on one line. */
+	private static Named builtNamed(Ink ink, Recommend.Row r, int w)
+	{
+		return rowNamed(ink, r.name, LEVEL, Math.round(w - 6f - new Gutter(ink).words));
+	}
+
+	/** The width of a pill holding {@code words}. */
+	private static float pillWidth(Ink ink, String words)
+	{
+		return Ink.width(ink.g, Ink.ui(SMALL, false, 0f), words) + 5.4f;
+	}
+
+	/** A spot option's name, set in the room its pill (the word "build" or its level) leaves. */
+	private static Named optionNamed(Ink ink, Recommend.Row r, int w)
+	{
+		final float left = w - 8f - pillWidth(ink, r.ready ? "build" : r.level);
+		return rowNamed(ink, r.name, NAME, Math.round(left - 3f - new Gutter(ink).aWords));
+	}
+
+	/** How a stat's step is set: its name, and whether "upgrade available" (or the level) sits beside the name. */
+	private static final class StepFace
+	{
+		final String when;
+		final boolean beside;
+		final Named named;
+
+		StepFace(String when, boolean beside, Named named)
+		{
+			this.when = when;
+			this.beside = beside;
+			this.named = named;
+		}
+	}
+
+	private static StepFace stepFace(Ink ink, StatPaths.Step st, int w)
+	{
+		final Gutter gut = new Gutter(ink);
+		final float right = w - 8f;
+		final String name = Recommend.display(st.upgrade, st.tier);
+		// "upgrade available" (or the level) sits at the right of the name when the name still fits on one line beside it;
+		// else it goes on the second line after the amount, so the row stays one square.
+		final String when = st.ready ? "upgrade available" : st.when;
+		final int pillRoom = Math.round(right - pillWidth(ink, when) - 3f - gut.aWords);
+		final boolean beside = ink.textWidth(ink.shrinkTo(name, Ink.ui(NAME, false, 0f), pillRoom, NAME_MIN), name) <= pillRoom;
+		final float left = beside ? right - pillWidth(ink, when) : right;
+		return new StepFace(when, beside, rowNamed(ink, name, NAME, Math.round(left - 3f - gut.aWords)));
+	}
 
 	/** What a pass of the list laid out, in layout units on the page, for the view to scroll to. */
 	static final class Layout
@@ -258,16 +389,14 @@ final class BuildList
 		return Math.round(w - 8f - new Gutter(ink).aWords);
 	}
 
-	/** What starts the short line of a facility nothing suggests (only the list of everything has one). */
-	static final String OPTIONAL = "optional · ";
-	/** The dim grey of that word. */
+	/** The grey a facility's name is set in when nothing suggests it (only the list of everything has one). */
 	static final Color OPTIONAL_INK = new Color(150, 165, 185);
+	/** The dim line under the fold that says what the grey names are. */
+	static final String OPTIONAL_KEY = "grey names: optional extras";
 
 	/** The words a short line never ends on: a line that would is given the word less. */
 	private static final java.util.Set<String> DANGLING = new java.util.HashSet<>(java.util.Arrays.asList(
 		"the", "of", "a", "an", "to", "with", "from", "for", "and", "or", "in", "on", "at", "by", "as"));
-	/** What each line after the first of a short line adds to a row's height, and the step between baselines. */
-	static final float SHORT_EXTRA = 8f;
 	/** The most lines a short line takes: two, and a third only where the panel is too narrow for two at the smallest size. */
 	static final int MOST_LINES = 3;
 
@@ -290,30 +419,79 @@ final class BuildList
 		return t;
 	}
 
-	/** A row's short line, set to fit the room right of its picture; an optional row's starts with "optional · ". */
+	/** A row's short line, set to fit the room right of its picture. */
 	static Fitted lineFor(Ink ink, Recommend.Row r, int w)
 	{
 		return shortFor(ink, r, wordsRoom(ink, w));
 	}
 
 	/**
-	 * A short line set in {@code room} units, never stopped in the middle of a phrase. A line that fits (the type may
-	 * step down by {@link #STEP_DOWN}) is one line. Else a line of clauses gives up whole trailing clauses, as it always
-	 * has. Else it goes on a second line at a word boundary, at the same size; when two lines are not enough the type
-	 * steps down to the floor, and as the very last resort whole trailing words go (never leaving "the", "of", ... at the
-	 * end).
+	 * A short line and its shorter forms, the longest first: the whole line; without a trailing " (...)" bracket; the
+	 * list's own briefer wording ({@link Wording#brief}) of what is left; then with trailing clauses dropped (at " · "
+	 * and ", "), the briefer wording of each tried too; last "word A → B" as "word → B".
+	 */
+	static List<String> forms(String line)
+	{
+		final List<String> out = new ArrayList<>();
+		String t = line;
+		out.add(t);
+		final int bracket = t.lastIndexOf(" (");
+		if (bracket > 0 && t.endsWith(")"))
+		{
+			t = t.substring(0, bracket);
+			out.add(t);
+		}
+		addBrief(out, t);
+		while (true)
+		{
+			final int cut = Math.max(t.lastIndexOf(" · "), t.lastIndexOf(", "));
+			if (cut <= 0)
+			{
+				break;
+			}
+			t = t.substring(0, cut).replaceAll("\\s*→$", "");
+			out.add(t);
+			addBrief(out, t);
+		}
+		final String arrow = t.replaceAll("^(\\S+) \\S+ → (\\S+)$", "$1 → $2");
+		if (!arrow.equals(t))
+		{
+			out.add(arrow);
+		}
+		return out;
+	}
+
+	private static void addBrief(List<String> out, String line)
+	{
+		final String brief = Wording.brief(line);
+		if (brief != null)
+		{
+			out.add(brief);
+		}
+	}
+
+	/**
+	 * A short line set in {@code room} units, never stopped in the middle of a phrase: ONE line, the first of its
+	 * {@link #forms} that fits (the type may step down by {@link #STEP_DOWN}). Only when none fits (past 175 % text) does
+	 * it go on a second line at a word boundary, at the same size; when two lines are not enough the type steps down to
+	 * the floor, and as the very last resort whole trailing words go (never leaving "the", "of", ... at the end).
 	 */
 	static Fitted shortFor(Ink ink, Recommend.Row r, int room)
 	{
 		final Font base = Ink.ui(SHORT, false, 0f);
-		final String prefix = r.optional ? OPTIONAL : "";
 		final float floor = base.getSize2D() - STEP_DOWN;
-		String body = r.line;
-		Font sized = ink.shrinkTo(prefix + body, base, room, floor);
-		if (ink.textWidth(sized, prefix + body) <= room)
+		for (String form : forms(r.line))
 		{
-			return new Fitted(prefix + body, sized);
+			final Font sized = ink.shrinkTo(form, base, room, floor);
+			if (ink.textWidth(sized, form) <= room)
+			{
+				return new Fitted(form, sized);
+			}
 		}
+		// Nothing fits on one line: the line's first clause goes on two lines at the same size, then smaller, down to the
+		// floor (9 px at 150 %); only when two are not enough at the floor does it take a third, at the largest size that
+		// holds it.
+		String body = r.line;
 		while (true)
 		{
 			final int cut = Math.max(body.lastIndexOf(" · "), body.lastIndexOf(", "));
@@ -322,15 +500,8 @@ final class BuildList
 				break;
 			}
 			body = body.substring(0, cut).replaceAll("\\s*→$", "");
-			sized = ink.shrinkTo(prefix + body, base, room, floor);
-			if (ink.textWidth(sized, prefix + body) <= room)
-			{
-				return new Fitted(prefix + body, sized);
-			}
 		}
-		// One clause left that does not fit: two lines at the same size, then smaller, down to the floor (9 px at 150 %);
-		// only when two are not enough at the floor does it take a third, at the largest size that holds it.
-		final String text = prefix + body;
+		final String text = body;
 		for (int most = 2; most <= MOST_LINES; most++)
 		{
 			for (float size = base.getSize2D(); size >= Ink.SMALL_FLOOR - 0.001f; size -= 0.2f)
@@ -359,29 +530,23 @@ final class BuildList
 		return new Fitted(text, f);
 	}
 
-	/** Draws a row's short line from {@code x}: the word "optional" in its dim grey, the rest in the label blue. */
-	private static void shortLine(Ink ink, Recommend.Row r, Fitted line, float x, float base)
+	/** Draws a row's short line from {@code x}, its first line on {@code base}, in the label blue. */
+	private static void shortLine(Ink ink, Fitted line, float x, float base)
 	{
 		for (int i = 0; i < line.lines.size(); i++)
 		{
-			final String text = line.lines.get(i);
-			final float y = base + i * SHORT_EXTRA;
-			if (i == 0 && r.optional && text.startsWith(OPTIONAL))
-			{
-				final float after = ink.textAt(OPTIONAL, line.font, OPTIONAL_INK, x, y);
-				ink.textAt(text.substring(OPTIONAL.length()), line.font, SHORT_INK, after, y);
-			}
-			else
-			{
-				ink.textAt(text, line.font, i == 0 && r.optional && !text.contains(" · ") ? OPTIONAL_INK : SHORT_INK, x, y);
-			}
+			ink.textAt(line.lines.get(i), line.font, SHORT_INK, x, base + i * LINE_STEP);
 		}
 	}
 
-	/** What a row's line adds to its height: nothing for one line, {@link #SHORT_EXTRA} for each line after it. */
-	private static float extraFor(Fitted line)
+	/**
+	 * The baseline of a name's first line when the name and what stands under it ({@code under} lines) are one tight
+	 * block, centred on {@code mid}.
+	 */
+	private static float nameBase(int nameLines, int under, float mid)
 	{
-		return (line.lines.size() - 1) * SHORT_EXTRA;
+		final float block = NAME * 0.72f + (nameLines - 1) * NAME_STEP + NAME_TO_LINE + (under - 1) * LINE_STEP + BLOCK_FOOT;
+		return mid - block / 2f + NAME * 0.72f;
 	}
 
 	/** The words of the switch's two cells. */
@@ -403,6 +568,14 @@ final class BuildList
 	 * The "Suggested | All" switch, its right edge at {@code right}, the words on {@code base}: the cell in force filled
 	 * amber with dark words, the other outlined in amber. Each cell is a button with a tip.
 	 */
+	/**
+	 * The switch's colours, deep blue (the user's pick "C", 2026-12-13: "i do not love this yellow"): the chosen half
+	 * filled with the rule blue and its word white, the other word in the label blue, both halves outlined in the rule.
+	 */
+	static final Color SWITCH_ON = Ink.RULE;
+	static final Color SWITCH_ON_WORDS = Ink.WHITE;
+	static final Color SWITCH_OFF_WORDS = Ink.LABEL;
+
 	private static void paintSwitch(Ink ink, float right, float base)
 	{
 		final Font f = Ink.ui(SMALL, false, 0f);
@@ -415,15 +588,15 @@ final class BuildList
 		{
 			final Rectangle2D.Float left = new Rectangle2D.Float(x0, y, sw, CELL_H);
 			final Rectangle2D.Float rightCell = new Rectangle2D.Float(x0 + sw, y, aw, CELL_H);
-			ink.g.setColor(Ink.AMBER);
+			ink.g.setColor(SWITCH_ON);
 			ink.g.fill(all ? rightCell : left);
 			ink.g.setStroke(new BasicStroke(1f / ink.zoom));
 			ink.g.draw(left);
 			ink.g.draw(rightCell);
 			ink.g.setStroke(Ink.THIN);
 		}
-		ink.textAt(SUGGESTED, f, all ? Ink.AMBER : Ink.AMBER_INK, x0 + CELL_PAD, base);
-		ink.textAt(ALL, f, all ? Ink.AMBER_INK : Ink.AMBER, x0 + sw + CELL_PAD, base);
+		ink.textAt(SUGGESTED, f, all ? SWITCH_OFF_WORDS : SWITCH_ON_WORDS, x0 + CELL_PAD, base);
+		ink.textAt(ALL, f, all ? SWITCH_ON_WORDS : SWITCH_OFF_WORDS, x0 + sw + CELL_PAD, base);
 		ink.button(new Rectangle(Math.round(x0), Math.round(y), Math.round(sw), Math.round(CELL_H) + 1),
 			() -> ink.setListAll.accept(false), HoverCard.Content.tip(TIP_SUGGESTED, ""));
 		ink.button(new Rectangle(Math.round(x0 + sw), Math.round(y), Math.round(aw), Math.round(CELL_H) + 1),
@@ -467,6 +640,25 @@ final class BuildList
 		}
 	}
 
+	/** The part whose name runs long in the list, and what the list calls it (the user, 2026-12-13: "Use Sails"). */
+	private static final String MAST = "Mast & sails";
+	private static final String MAST_SHORT = "Sails";
+
+	/**
+	 * A part's name as the list writes it: "Sails › mahogany" for "Mast & sails › mahogany", which at 175 % ran to two
+	 * lines. The drawing's label and the game's own description keep "mast & sails".
+	 */
+	static String listName(String name)
+	{
+		return name.startsWith(MAST) ? MAST_SHORT + name.substring(MAST.length()) : name;
+	}
+
+	/** A row's name ({@link #listName}) at {@code size}, stepped down and wrapped as {@link #named} does. */
+	static Named rowNamed(Ink ink, String name, float size, int room)
+	{
+		return named(ink, listName(name), size, room);
+	}
+
 	/** {@code name} at {@code size} stepped down to {@link #NAME_MIN} to fit {@code room}; wrapped when it still does not. */
 	static Named named(Ink ink, String name, float size, int room)
 	{
@@ -474,26 +666,37 @@ final class BuildList
 		return new Named(ink.wrap(name, sized, room), sized);
 	}
 
+	/** How many lines a name is drawn on: one, or two (a third wraps on to the second). */
+	private static int nameLines(Named n)
+	{
+		return Math.min(2, Math.max(1, n.lines.size()));
+	}
+
 	/**
-	 * Draws a name from {@code x}: one line with its baseline at {@code one}, or two lines at {@code two}, {@code two + step};
-	 * returns the baseline a short line under it takes ({@code short1}, or {@code short2} after two lines).
+	 * Draws a name from {@code x}: one line with its baseline at {@code base}, or two lines at {@code base} and a step
+	 * under; returns the baseline the short line under it takes.
 	 */
-	private static float drawName(Ink ink, Named n, Color colour, float x, float sy, float one, float two, float short1,
-		float short2)
+	private static float drawName(Ink ink, Named n, Color colour, float x, float base)
 	{
 		if (n.lines.size() < 2)
 		{
-			ink.textAt(n.lines.isEmpty() ? "" : n.lines.get(0), n.font, colour, x, sy + one);
-			return sy + short1;
+			ink.textAt(n.lines.isEmpty() ? "" : n.lines.get(0), n.font, colour, x, base);
+			return base + NAME_TO_LINE;
 		}
-		ink.textAt(n.lines.get(0), n.font, colour, x, sy + two);
+		ink.textAt(n.lines.get(0), n.font, colour, x, base);
 		final StringBuilder rest = new StringBuilder(n.lines.get(1));
 		for (int i = 2; i < n.lines.size(); i++)
 		{
 			rest.append(' ').append(n.lines.get(i));
 		}
-		ink.textAt(rest.toString(), n.font, colour, x, sy + two + 7.2f);
-		return sy + short2;
+		ink.textAt(rest.toString(), n.font, colour, x, base + NAME_STEP);
+		return base + NAME_STEP + NAME_TO_LINE;
+	}
+
+	/** A name's colour in the list: white, or the dim grey of an extra nothing suggests. */
+	private static Color nameInk(Recommend.Row r)
+	{
+		return r.optional ? OPTIONAL_INK : Ink.WHITE;
 	}
 
 	/** A dim line of words: at the words' column when it fits there, the font stepping down to 9 px, else further left. */
@@ -589,7 +792,8 @@ final class BuildList
 			final List<Recommend.Row> options = view.spotRows.getOrDefault(ink.answerSpot, Collections.emptyList());
 			for (Recommend.Row r : options)
 			{
-				items.add(new Item(T_OPTION, r, STOP + extraFor(shortFor(ink, r, optionRoom(ink, w)))));
+				items.add(new Item(T_OPTION, r,
+					rowHeight(ink, nameLines(optionNamed(ink, r, w)), shortFor(ink, r, optionRoom(ink, w)).lines.size())));
 			}
 			if (options.isEmpty())
 			{
@@ -604,7 +808,7 @@ final class BuildList
 			final List<StatPaths.Step> steps = cell == null ? Collections.emptyList() : StatsBox.steps(model, view, cell);
 			for (StatPaths.Step st : steps)
 			{
-				final Item it = new Item(T_STEP, null, STOP);
+				final Item it = new Item(T_STEP, null, rowHeight(ink, nameLines(stepFace(ink, st, w).named), 1));
 				it.step = st;
 				items.add(it);
 			}
@@ -623,17 +827,23 @@ final class BuildList
 			{
 				items.add(new Item(T_FOLD, null, foldHeight(ink, road, w)));
 			}
+			if (ink.listAll)
+			{
+				final Item key = new Item(T_NOTE, null, NOTE);
+				key.note = OPTIONAL_KEY;
+				items.add(key);
+			}
 			if (layout.builtShown)
 			{
 				items.add(new Item(T_BOUGHT, null, BOUGHT));
 				for (Recommend.Row r : road.built)
 				{
-					items.add(new Item(T_BUILT, r, BUILT));
+					items.add(new Item(T_BUILT, r, rowHeight(ink, nameLines(builtNamed(ink, r, w)), 1)));
 				}
 			}
 			for (Recommend.Row r : road.now)
 			{
-				items.add(new Item(T_NOW, r, STOP + extraFor(lineFor(ink, r, w))));
+				items.add(new Item(T_NOW, r, stopHeight(ink, r, w)));
 			}
 			items.add(new Item(T_LINE, null, hereHeight(ink, model, w)));
 			if (road.lockedHidden)
@@ -644,7 +854,7 @@ final class BuildList
 			{
 				for (Recommend.Row r : road.levels)
 				{
-					items.add(new Item(T_LEVEL, r, STOP + extraFor(lineFor(ink, r, w))));
+					items.add(new Item(T_LEVEL, r, stopHeight(ink, r, w)));
 				}
 				items.add(new Item(T_END, null, NOTE));
 			}
@@ -652,6 +862,10 @@ final class BuildList
 		float cy = PAD * 0.7f;
 		for (Item it : items)
 		{
+			if (onGrid(it.type))
+			{
+				cy += toGrid(ink, listTop + cy);
+			}
 			it.top = cy;
 			cy += it.height;
 			final boolean opens = it.type == T_NOW || it.type == T_LEVEL || it.type == T_OPTION || it.type == T_BUILT;
@@ -694,7 +908,7 @@ final class BuildList
 					built(ink, model, it.row, w, sy, it.row.id().equals(ink.outlineId), it.row.id().equals(ink.openId));
 					if (it.block > 0)
 					{
-						RowDetails.paint(ink, model, view, it.row, 1f, sy, w - 6f, it.height);
+						RowDetails.paint(ink, model, view, it.row, FRAME_X, sy, frameWidth(ink, w), it.height);
 					}
 					break;
 				case T_NOW:
@@ -710,7 +924,7 @@ final class BuildList
 					}
 					if (it.block > 0)
 					{
-						RowDetails.paint(ink, model, view, it.row, 1f, sy, w - 6f, it.height);
+						RowDetails.paint(ink, model, view, it.row, FRAME_X, sy, frameWidth(ink, w), it.height);
 					}
 					break;
 				case T_STEP:
@@ -766,18 +980,18 @@ final class BuildList
 		{
 			if (it.type == T_BUILT)
 			{
-				aFirst = aFirst < 0 ? it.top + BUILT_Y : aFirst;
-				aLast = it.top + BUILT_Y;
+				aFirst = aFirst < 0 ? it.top + it.height / 2f : aFirst;
+				aLast = it.top + it.height / 2f;
 			}
 			else if (it.type == T_NOW)
 			{
-				aFirst = aFirst < 0 ? it.top + STOP_Y : aFirst;
-				aLast = it.top + STOP_Y;
+				aFirst = aFirst < 0 ? it.top + it.height / 2f : aFirst;
+				aLast = it.top + it.height / 2f;
 			}
 			else if (it.type == T_LEVEL)
 			{
-				bFirst = bFirst < 0 ? it.top + STOP_Y : bFirst;
-				bLast = it.top + STOP_Y;
+				bFirst = bFirst < 0 ? it.top + it.height / 2f : bFirst;
+				bLast = it.top + it.height / 2f;
 			}
 		}
 		final float lx = new Gutter(ink).lx;
@@ -831,11 +1045,17 @@ final class BuildList
 		}
 	}
 
-	/** Something already on the boat: small and dim, with a tick. */
+	/**
+	 * Something already on the boat, one square tall: dim, with a tick on the road line in place of a dot (on a disc of
+	 * the ground, so the line does not run through it), the level beside it and the name over the whole width.
+	 */
 	private static void built(Ink ink, PanelModel model, Recommend.Row r, int w, float sy, boolean outlined, boolean open)
 	{
 		final Gutter gut = new Gutter(ink);
-		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(BUILT));
+		final Named named = builtNamed(ink, r, w);
+		final float h = rowHeight(ink, nameLines(named), 1);
+		final float mid = sy + h / 2f;
+		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(h));
 		if (!open)
 		{
 			ink.rowHighlight(rr);
@@ -844,33 +1064,29 @@ final class BuildList
 		{
 			ink.g.setColor(Ink.AMBER);
 			ink.g.setStroke(new BasicStroke(1f / ink.zoom));
-			ink.g.draw(new Rectangle2D.Float(2.5f, sy + 0.5f, w - 7f, BUILT - 1f));
+			ink.g.draw(new Rectangle2D.Float(2.5f, sy + 0.5f, w - 7f, h - 1f));
 			ink.g.setStroke(Ink.THIN);
 		}
 		if (ink.paint)
 		{
-			ink.g.setColor(Ink.RULE);
-			ink.g.fill(new Ellipse2D.Float(gut.lx - 2.1f, sy + BUILT_Y - 2.1f, 4.2f, 4.2f));
+			ink.g.setColor(GROUND);
+			ink.g.fill(new Ellipse2D.Float(gut.lx - DOT / 2f, mid - DOT / 2f, DOT, DOT));
 		}
+		final Font tickFont = Ink.ui(LEVEL, true, 0f);
+		ink.textAt("✓", tickFont, Ink.LINE_DIM, gut.lx - Ink.width(ink.g, tickFont, "✓") / 2f, centred(ink, tickFont, "✓", mid));
 		final Font small = Ink.ui(SMALL, false, 0f);
-		final float base = sy + BUILT_Y + 2.4f;
-		ink.textAt(r.level, small, Ink.LINE_DIM, gut.levelRight - Ink.width(ink.g, small, r.level), base);
-		picture(ink, model, r, gut.picture + (gut.picW - gut.builtW) / 2f, sy + (BUILT - gut.builtH) / 2f, gut.builtW, gut.builtH, true);
-		final float right = w - 6f;
-		final float built = Ink.width(ink.g, small, "built");
-		ink.textAt("built", small, Ink.LINE_DIM, right - built, base);
-		final float tick = Ink.width(ink.g, small, "✓");
-		ink.textAt("✓", small, Ink.LINE_DIM, right - built - 3f - tick, base);
-		final int room = Math.round(right - built - 3f - tick - 3f - gut.words);
-		final Named named = named(ink, r.name, LEVEL, room);
+		ink.textAt(r.level, small, Ink.LINE_DIM, gut.levelRight - Ink.width(ink.g, small, r.level), centred(ink, small, r.level, mid));
+		final float ph = Math.min(gut.builtH, cell(ink) - 4f);
+		final float pw = gut.builtW * ph / gut.builtH;
+		picture(ink, model, r, gut.picture + (gut.picW - pw) / 2f, mid - ph / 2f, pw, ph, true);
 		if (named.lines.size() < 2)
 		{
-			ink.textAt(r.name, named.font, Ink.MUTED, gut.words, base);
+			ink.textAt(named.lines.isEmpty() ? "" : named.lines.get(0), named.font, Ink.MUTED, gut.words, mid + 2.4f);
 		}
 		else
 		{
-			ink.textAt(named.lines.get(0), named.font, Ink.MUTED, gut.words, sy + 8f);
-			ink.textAt(named.lines.get(1), named.font, Ink.MUTED, gut.words, sy + 15.4f);
+			ink.textAt(named.lines.get(0), named.font, Ink.MUTED, gut.words, mid - 0.8f);
+			ink.textAt(named.lines.get(1), named.font, Ink.MUTED, gut.words, mid + 6.4f);
 		}
 		final String id = r.id();
 		ink.region(rr, () -> ink.openRow.accept(id), PartCard.wiki(model, r.part.name));
@@ -881,14 +1097,17 @@ final class BuildList
 	{
 		final Gutter gut = new Gutter(ink);
 		final Fitted line = lineFor(ink, r, w);
-		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(STOP + extraFor(line)));
+		final Named named = rowNamed(ink, r.name, NAME, wordsRoom(ink, w));
+		final float h = rowHeight(ink, nameLines(named), line.lines.size());
+		final float mid = sy + h / 2f;
+		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(h));
 		if (!open)
 		{
 			ink.rowHighlight(rr);
 		}
 		if (ink.paint)
 		{
-			final Ellipse2D.Float dot = new Ellipse2D.Float(gut.lx - DOT / 2f, sy + STOP_Y - DOT / 2f, DOT, DOT);
+			final Ellipse2D.Float dot = new Ellipse2D.Float(gut.lx - DOT / 2f, mid - DOT / 2f, DOT, DOT);
 			if (now)
 			{
 				ink.g.setColor(Ink.GREEN);
@@ -898,7 +1117,7 @@ final class BuildList
 			{
 				ink.g.setColor(GROUND);
 				ink.g.fill(dot);
-				ink.g.setColor(Ink.AMBER);
+				ink.g.setColor(LEVEL_RING);
 				ink.g.setStroke(new BasicStroke(1f));
 				ink.g.draw(dot);
 				ink.g.setStroke(Ink.THIN);
@@ -907,12 +1126,13 @@ final class BuildList
 		if (!now)
 		{
 			final Font levelFont = Ink.ui(LEVEL, true, 0f);
-			ink.textAt(r.level, levelFont, Ink.AMBER, gut.levelRight - Ink.width(ink.g, levelFont, r.level), sy + STOP_Y + 2.6f);
+			ink.textAt(r.level, levelFont, Ink.AMBER, gut.levelRight - Ink.width(ink.g, levelFont, r.level), centred(ink, levelFont, r.level, mid));
 		}
-		picture(ink, model, r, gut.picture, sy + (STOP - gut.picH) / 2f, gut.picW, gut.picH, false);
-		final Named named = named(ink, r.name, NAME, wordsRoom(ink, w));
-		final float lineBase = drawName(ink, named, Ink.WHITE, gut.words, sy, 11f, 8.2f, 23.4f, 24.6f);
-		shortLine(ink, r, line, gut.words, lineBase);
+		final float ph = Math.min(gut.picH, cell(ink) - 4f);
+		final float pw = gut.picW * ph / gut.picH;
+		picture(ink, model, r, gut.picture + PICTURE_NUDGE + (gut.picW - pw) / 2f, mid - ph / 2f, pw, ph, false);
+		final float nameAt = nameBase(nameLines(named), line.lines.size(), mid);
+		shortLine(ink, line, gut.words, drawName(ink, named, nameInk(r), gut.words, nameAt));
 		final String id = r.id();
 		ink.region(rr, () -> ink.openRow.accept(id), PartCard.wiki(model, r.part.name));
 	}
@@ -950,17 +1170,20 @@ final class BuildList
 	{
 		final Gutter gut = new Gutter(ink);
 		final Fitted line = shortFor(ink, r, optionRoom(ink, w));
-		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(STOP + extraFor(line)));
+		final Named named = optionNamed(ink, r, w);
+		final float h = rowHeight(ink, nameLines(named), line.lines.size());
+		final float mid = sy + h / 2f;
+		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(h));
 		if (!open)
 		{
 			ink.rowHighlight(rr);
 		}
-		picture(ink, model, r, A_PICTURE, sy + (STOP - gut.picH) / 2f, gut.picW, gut.picH, false);
-		final float right = w - 8f;
-		final float left = pill(ink, r.ready ? "build" : r.level, r.ready, right, sy + 3.8f);
-		final Named named = named(ink, r.name, NAME, Math.round(left - 3f - gut.aWords));
-		final float lineBase = drawName(ink, named, Ink.WHITE, gut.aWords, sy, 11f, 8.2f, 23.4f, 24.6f);
-		shortLine(ink, r, line, gut.aWords, lineBase);
+		final float ph = Math.min(gut.picH, cell(ink) - 4f);
+		final float pw = gut.picW * ph / gut.picH;
+		picture(ink, model, r, A_PICTURE + (gut.picW - pw) / 2f, mid - ph / 2f, pw, ph, false);
+		final float nameAt = nameBase(nameLines(named), line.lines.size(), mid);
+		pill(ink, r.ready ? "build" : r.level, r.ready, w - 8f, nameAt - 7.4f);
+		shortLine(ink, line, gut.aWords, drawName(ink, named, nameInk(r), gut.aWords, nameAt));
 		final String id = r.id();
 		ink.region(rr, () -> ink.openRow.accept(id), PartCard.wiki(model, r.part.name));
 	}
@@ -969,25 +1192,29 @@ final class BuildList
 	private static void step(Ink ink, PanelModel model, StatPaths.Step st, int w, float sy)
 	{
 		final Gutter gut = new Gutter(ink);
-		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(STOP));
+		final StepFace face = stepFace(ink, st, w);
+		final Named named = face.named;
+		final String when = face.when;
+		final boolean beside = face.beside;
+		final float h = rowHeight(ink, nameLines(named), 1);
+		final float mid = sy + h / 2f;
+		final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(h));
 		ink.rowHighlight(rr);
 		final Image image = model.picture(PartPictures.item(st.tier));
 		if (ink.paint && image != null && PartPictures.drawn(image))
 		{
-			drawImage(ink, image, A_PICTURE, sy + (STOP - gut.picH) / 2f, gut.picW, gut.picH);
+			final float ph = Math.min(gut.picH, cell(ink) - 4f);
+			final float pw = gut.picW * ph / gut.picH;
+			drawImage(ink, image, A_PICTURE + (gut.picW - pw) / 2f, mid - ph / 2f, pw, ph);
 		}
 		final float right = w - 8f;
-		final String name = Recommend.display(st.upgrade, st.tier);
-		// "upgrade available" sits at the right of the name when the name still fits on one line beside it; else it goes
-		// on the second line after the amount.
-		final String when = st.ready ? "upgrade available" : st.when;
 		final Font pillFont = Ink.ui(SMALL, false, 0f);
-		final float pillRoom = right - (Ink.width(ink.g, pillFont, when) + 5.4f) - 3f - gut.aWords;
-		final boolean beside = !st.ready
-			|| ink.textWidth(ink.shrinkTo(name, Ink.ui(NAME, false, 0f), Math.round(pillRoom), NAME_MIN), name) <= pillRoom;
-		final float left = beside ? pill(ink, when, st.ready, right, sy + 3.8f) : right;
-		final Named named = named(ink, name, NAME, Math.round(left - 3f - gut.aWords));
-		final float lineBase = drawName(ink, named, Ink.WHITE, gut.aWords, sy, 11f, 8.2f, 22.6f, 23.6f);
+		final float nameAt = nameBase(nameLines(named), 1, mid);
+		if (beside)
+		{
+			pill(ink, when, st.ready, right, nameAt - 7.4f);
+		}
+		final float lineBase = drawName(ink, named, Ink.WHITE, gut.aWords, nameAt);
 		if (beside)
 		{
 			final Fitted amount = fit(ink, st.amount, Ink.mono(SMALL, true), Math.round(right - gut.aWords));
@@ -999,11 +1226,11 @@ final class BuildList
 			final String firstClause = st.amount.contains(" · ") ? st.amount.substring(0, st.amount.indexOf(" · ")) : st.amount;
 			final float needed = Ink.width(ink.g, Ink.mono(SMALL, true), firstClause);
 			final String longer = " · " + when;
-			final String suffix = gut.aWords + needed + Ink.width(ink.g, pillFont, longer) > right ? " · build" : longer;
+			final String suffix = st.ready && gut.aWords + needed + Ink.width(ink.g, pillFont, longer) > right ? " · build" : longer;
 			final float suffixW = Ink.width(ink.g, pillFont, suffix);
 			final Fitted amount = fit(ink, st.amount, Ink.mono(SMALL, true), Math.round(right - gut.aWords - suffixW));
 			final float after = ink.textAt(amount.text, amount.font, Ink.AMBER, gut.aWords, lineBase);
-			ink.textAt(suffix, pillFont, Ink.GREEN, after, lineBase);
+			ink.textAt(suffix, pillFont, st.ready ? Ink.GREEN : Ink.AMBER, after, lineBase);
 		}
 		final String tag = st.upgrade.tag;
 		final int row = st.tier.row;
@@ -1025,10 +1252,10 @@ final class BuildList
 		return ink.textWidth(hereFont(ink, model, w), hereWords(model)) > w - 7f - 2 * HERE_DASH;
 	}
 
-	/** The height of the "you are here" line: one line of words in the dashes, or the dashes and two lines of words. */
+	/** The height of the "you are here" line: one square (words in the dashes), or two (the dashes, two lines of words). */
 	static float hereHeight(Ink ink, PanelModel model, int w)
 	{
-		return hereWraps(ink, model, w) ? LINE + 8f : LINE;
+		return hereWraps(ink, model, w) ? 2 * cell(ink) : cell(ink);
 	}
 
 	/** The dashed amber line the box's whole width, with where the player is in its middle. */
@@ -1038,7 +1265,7 @@ final class BuildList
 		final Font f = hereFont(ink, model, w);
 		final float tw = Ink.width(ink.g, f, words);
 		final float cx = w / 2f;
-		final float y = sy + 7.3f;
+		final float y = sy + hereHeight(ink, model, w) / 2f;
 		if (hereWraps(ink, model, w))
 		{
 			// Too wide for the dashes to run either side of it: the dashed line whole, the words in two lines under it.
@@ -1047,13 +1274,13 @@ final class BuildList
 			{
 				ink.g.setColor(Ink.AMBER);
 				ink.g.setStroke(new BasicStroke(1f / ink.zoom));
-				dashes(ink, 2f, w - 5f, sy + 3f);
+				dashes(ink, 2f, w - 5f, y - 5f);
 				ink.g.setStroke(Ink.THIN);
 			}
 			for (int i = 0; i < two.length; i++)
 			{
 				final Font small = ink.shrinkTo(two[i], Ink.ui(SMALL, false, 0f), w - 8, Ink.SMALL_FLOOR);
-				ink.textAt(two[i], small, Ink.AMBER, (w - Ink.width(ink.g, small, two[i])) / 2f, sy + 11.6f + 8f * i);
+				ink.textAt(two[i], small, Ink.AMBER, (w - Ink.width(ink.g, small, two[i])) / 2f, y + 3.6f + 8f * i);
 			}
 			return;
 		}
@@ -1065,7 +1292,7 @@ final class BuildList
 			dashes(ink, cx + tw / 2f + 3.3f, w - 5f, y);
 			ink.g.setStroke(Ink.THIN);
 		}
-		ink.textAt(words, f, Ink.AMBER, cx - tw / 2f, sy + 9.6f);
+		ink.textAt(words, f, Ink.AMBER, cx - tw / 2f, y + 2.3f);
 	}
 
 	private static void dashes(Ink ink, float x0, float x1, float y)

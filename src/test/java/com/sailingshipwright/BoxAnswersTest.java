@@ -197,9 +197,10 @@ public class BoxAnswersTest
 		assertTrue("the built rows unfold so it can be seen", view.builtUnfolded());
 		assertNotNull("the built row is laid out", at);
 
-		// Its foot is drawn in amber (the page's rows are laid at 1.5 pixels to the unit).
-		final int py = Math.round((at[0] + at[1] - 0.5f) * 1.5f);
-		assertTrue("the outline is amber", amberNear(paint(view), Math.round(60 * 1.5f), py, 2));
+		// Its foot is drawn in amber (the page's rows are laid at the default zoom's pixels to the unit).
+		final float zoom = ShipwrightView.DEFAULT_ZOOM;
+		final int py = Math.round((at[0] + at[1] - 0.5f) * zoom);
+		assertTrue("the outline is amber", amberNear(paint(view), Math.round(60 * zoom), py, 2));
 
 		// Another click moves it: a part with a row to build opens that row and the outline goes.
 		final Recommend.Row next = skiff.road.now.get(0);
@@ -317,8 +318,8 @@ public class BoxAnswersTest
 		}
 		// The cell is outlined: amber on its left edge.
 		final BufferedImage img = paint(view);
-		assertTrue("the cell is outlined", amberNear(img, Math.round((cell.bounds.x + 1) * 1.5f),
-			Math.round((cell.bounds.y + cell.bounds.height / 2f) * 1.5f), 2));
+		assertTrue("the cell is outlined", amberNear(img, Math.round((cell.bounds.x + 1) * ShipwrightView.DEFAULT_ZOOM),
+			Math.round((cell.bounds.y + cell.bounds.height / 2f) * ShipwrightView.DEFAULT_ZOOM), 2));
 
 		final StatPaths.Step first = steps.get(0);
 		row(view, first.tier.name).click.run();

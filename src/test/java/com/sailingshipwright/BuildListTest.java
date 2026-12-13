@@ -165,14 +165,14 @@ public class BuildListTest
 				assertTrue("built rows go by the level their tier needs", r.part.sailing >= lastBuilt);
 				lastBuilt = r.part.sailing;
 				assertEquals(String.valueOf(r.part.sailing), r.level);
-				expected.add(r.name);
+				expected.add(BuildList.listName(r.name));
 			}
 			for (Recommend.Row r : road.now)
 			{
 				assertEquals(Recommend.Kind.NOW, r.kind);
 				assertTrue(r.ready);
 				assertEquals("a row to build now carries no word at its left", "", r.level);
-				expected.add(r.name);
+				expected.add(BuildList.listName(r.name));
 			}
 			expected.add(BuildList.hereWords(model()));
 			boolean heldByConstruction = true;
@@ -189,7 +189,7 @@ public class BuildListTest
 					lastLevel = r.part.sailing;
 				}
 				heldByConstruction = onlyConstruction;
-				expected.add(r.name);
+				expected.add(BuildList.listName(r.name));
 			}
 			expected.add(BuildList.endWords(road));
 			final Ink ink = paint(model(), v, null);
@@ -603,7 +603,7 @@ public class BuildListTest
 		assertTrue("at level 1 nothing can be built now", v.road.now.isEmpty());
 		final BuildList.Layout layout = w.view().listLayout();
 		assertTrue(layout.lineTop >= 0);
-		assertTrue("the line is near the title: " + (layout.lineTop - layout.titleTop), layout.lineTop - layout.titleTop <= 30f);
+		assertTrue("the line is near the title: " + (layout.lineTop - layout.titleTop), layout.lineTop - layout.titleTop <= 30f + 40f / ShipwrightView.DEFAULT_ZOOM);
 	}
 
 	// ---- built rows folded
@@ -824,7 +824,8 @@ public class BuildListTest
 						assertFalse("something is said", f.text.isEmpty());
 						assertTrue(r.line + " fits at " + zoom + ": " + f.text, ink.textWidth(f.font, f.text) <= BuildList.wordsRoom(ink, w)
 							|| !f.text.contains(" "));
-						assertTrue("only trailing clauses go", r.line.startsWith(f.text));
+						assertTrue("only trailing clauses go, or a shorter form of the line: " + f.text,
+							r.line.startsWith(f.text) || BuildList.forms(r.line).contains(f.text));
 					}
 					assertEquals("nothing was cut by the ink", Collections.emptyList(), ink.cut);
 				}
@@ -900,7 +901,8 @@ public class BuildListTest
 	{
 		for (Ink.Region r : regions(view))
 		{
-			if (!r.wiki.isEmpty() && r.wiki.get(0).equals(row.part.name) && r.bounds.x == 1 && r.bounds.height < Math.round(BuildList.STOP))
+			if (!r.wiki.isEmpty() && r.wiki.get(0).equals(row.part.name) && r.bounds.x == 1
+				&& r.bounds.y == Math.round(view.listLayout().tops.get(row.id())[0]))
 			{
 				return r;
 			}
@@ -1064,9 +1066,9 @@ public class BuildListTest
 			final Rectangle cell = cells.get(i).bounds;
 			final Color want = Ink.statusColour(lines.get(i).status());
 			boolean found = false;
-			for (int y = Math.round(cell.y * 1.5f); y < (cell.y + cell.height) * 1.5f && !found; y++)
+			for (int y = Math.round(cell.y * ShipwrightView.DEFAULT_ZOOM); y < (cell.y + cell.height) * ShipwrightView.DEFAULT_ZOOM && !found; y++)
 			{
-				for (int x = Math.round(cell.x * 1.5f); x < (cell.x + cell.width) * 1.5f; x++)
+				for (int x = Math.round(cell.x * ShipwrightView.DEFAULT_ZOOM); x < (cell.x + cell.width) * ShipwrightView.DEFAULT_ZOOM; x++)
 				{
 					if (near(new Color(img.getRGB(x, y)), want))
 					{

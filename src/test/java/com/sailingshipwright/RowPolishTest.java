@@ -1,0 +1,264 @@
+package com.sailingshipwright;
+
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import javax.swing.JScrollPane;
+import javax.swing.ScrollPaneConstants;
+import org.junit.Test;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * The user's picks of 2026-12-13, from real renders: an opened row's gold frame with the same gap on its right as on
+ * its left ("A"), the dot beside a level 8 px at 175 % with the level on its middle and the road's line moved right
+ * ("8 px with C"), and the Suggested | All switch in deep blue ("C").
+ */
+public class RowPolishTest
+{
+	private static final float ZOOM = 1.75f;
+
+	private static PanelModel model()
+	{
+		final FakeGameData game = FakeGameData.exampleAccount();
+		return PanelModel.build(game, new PartCatalog(game), new Levels(70, 65), FakeGameData.exampleHoldings(),
+			new SailingShipwrightConfig()
+			{
+			}, null);
+	}
+
+	private static PanelModel.BoatView skiff(PanelModel m)
+	{
+		return m.boats.stream().filter(v -> v.boat.type == Boat.SKIFF).findFirst().orElseThrow(AssertionError::new);
+	}
+
+	private static Ink ink()
+	{
+		final Graphics2D g = new BufferedImage(225, 6000, BufferedImage.TYPE_INT_ARGB).createGraphics();
+		final Ink ink = new Ink(g, Math.round(225 / ZOOM), true, null);
+		ink.zoom = ZOOM;
+		ink.spoken = new ArrayList<>();
+		ink.starts = new ArrayList<>();
+		ink.fonts = new ArrayList<>();
+		ink.inks = new ArrayList<>();
+		ink.baselines = new ArrayList<>();
+		return ink;
+	}
+
+	private static boolean amber(int argb)
+	{
+		final int r = (argb >> 16) & 0xff;
+		final int g = (argb >> 8) & 0xff;
+		final int b = argb & 0xff;
+		// The frame is a one-pixel line, softened at its edges: any clear lean to amber counts.
+		return r - b > 30 && g > 70;
+	}
+
+	@Test
+	public void p1AnOpenedRowsFrameHasTheSameGapOnItsRightAsOnItsLeft()
+	{
+		final PanelModel m = model();
+		final SailingShipwrightPanel panel = new SailingShipwrightPanel(() ->
+		{
+		}, new SailingShipwrightConfig()
+		{
+		}, (key, value) ->
+		{
+		}, key ->
+		{
+		});
+		final JScrollPane scroll = new JScrollPane(panel, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+			ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+		scroll.setBorder(null);
+		scroll.getVerticalScrollBar().setPreferredSize(new java.awt.Dimension(0, 0));
+		panel.setModel(m);
+		final int boat = m.boats.indexOf(skiff(m));
+		panel.view().selectBoat(boat);
+		panel.view().select("U:" + skiff(m).road.levels.get(0).tag);
+		BufferedImage img = null;
+		for (int i = 0; i < 3; i++)
+		{
+			scroll.setSize(237, 300);
+			scroll.doLayout();
+			scroll.getViewport().doLayout();
+			panel.doLayout();
+			panel.view().getPreferredSize();
+			img = new BufferedImage(panel.getWidth(), panel.getHeight(), BufferedImage.TYPE_INT_ARGB);
+			final Graphics2D g = img.createGraphics();
+			panel.paint(g);
+			g.dispose();
+		}
+		final ShipwrightView view = panel.view();
+		final float[] at = view.listLayout().tops.get(skiff(m).road.levels.get(0).id());
+		// The frame's sides, read down the middle of the opened block.
+		final int y0 = view.getY() + Math.round((at[0] + at[1] * 0.6f) * ZOOM);
+		final int y1 = y0 + 60;
+		double left = -1;
+		double right = -1;
+		for (int x = view.getX(); x < view.getX() + 20; x++)
+		{
+			if (column(img, x, y0, y1) && left < 0)
+			{
+				left = x;
+			}
+		}
+		for (int x = view.getX() + view.getWidth() - 1; x > view.getX() + view.getWidth() - 20; x--)
+		{
+			if (column(img, x, y0, y1) && right < 0)
+			{
+				right = x;
+			}
+		}
+		assertTrue("the frame's sides were found: " + left + ", " + right, left >= 0 && right >= 0);
+		final double leftGap = left - view.getX();
+		final double rightGap = view.getX() + view.getWidth() - 1 - right;
+		assertEquals("gap left " + leftGap + ", right " + rightGap, leftGap, rightGap, 1.0);
+	}
+
+	/** Whether column {@code x} is amber all the way from {@code y0} to {@code y1}: a side of the frame. */
+	private static boolean column(BufferedImage img, int x, int y0, int y1)
+	{
+		for (int y = y0; y < y1; y++)
+		{
+			if (!amber(img.getRGB(x, y)))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	@Test
+	public void p2TheDotIs8PxAndItsLevelSitsOnItsMiddle7AndAHalfPxAway()
+	{
+		assertEquals("8 px at 175 %", 8f, BuildList.DOT * ZOOM, 0.01f);
+		final PanelModel m = model();
+		final PanelModel.BoatView v = skiff(m);
+		final Ink ink = ink();
+		BuildList.paint(ink, m, v, 0, ink.width);
+		final float lx = (31f + 3.5f) / 1.5f * ink.gutter();
+		int checked = 0;
+		for (Recommend.Row r : v.road.levels)
+		{
+			final float[] t = ink.layout.tops.get(r.id());
+			final float mid = t[0] + BuildList.cell(ink) / 2f;
+			for (int i = 0; i < ink.spoken.size(); i++)
+			{
+				final Font f = ink.fonts.get(i);
+				if (!ink.spoken.get(i).equals(r.level) || Math.abs(ink.baselines.get(i) - mid) > 6f)
+				{
+					continue;
+				}
+				final Rectangle2D b = f.createGlyphVector(ink.g.getFontRenderContext(), r.level).getVisualBounds();
+				final double glyphMid = ink.baselines.get(i) + b.getY() + b.getHeight() / 2;
+				assertEquals(r.name + ": the level on the dot's middle", mid, glyphMid, 0.5 / ZOOM);
+				final float end = ink.starts.get(i) + Ink.width(ink.g, f, r.level);
+				assertEquals(r.name + ": 7.5 px from the dot", 7.5f, (lx - BuildList.DOT / 2f - end) * ZOOM, 0.5f);
+				checked++;
+			}
+		}
+		assertEquals("every level row was checked", v.road.levels.size(), checked);
+	}
+
+	@Test
+	public void p4ARowsPictureSits4PxRightOfItsBoxLikeABuiltRowsSmallerOne()
+	{
+		assertEquals("4 px at 175 %", 4f, BuildList.PICTURE_NUDGE * ZOOM, 0.01f);
+		// A built row's picture is centred in the same box, smaller: at 175 % its left edge is as far in.
+		final Ink ink = ink();
+		final float g = ink.gutter();
+		final float builtH = Math.min(23f / 1.5f * g, BuildList.cell(ink) - 4f);
+		final float builtW = 26f / 1.5f * g * builtH / (23f / 1.5f * g);
+		assertEquals(BuildList.PICTURE_NUDGE, (34f / 1.5f * g - builtW) / 2f, 0.1f);
+	}
+
+	@Test
+	public void p5ALevelRingIsTheLabelBlueAndItsLevelStaysAmber()
+	{
+		assertEquals(Ink.LABEL, BuildList.LEVEL_RING);
+		final PanelModel m = model();
+		final PanelModel.BoatView v = skiff(m);
+		final Ink ink = ink();
+		BuildList.paint(ink, m, v, 0, ink.width);
+		final Recommend.Row first = v.road.levels.get(0);
+		final float[] t = ink.layout.tops.get(first.id());
+		final float mid = t[0] + BuildList.cell(ink) / 2f;
+		boolean seen = false;
+		for (int i = 0; i < ink.spoken.size(); i++)
+		{
+			if (ink.spoken.get(i).equals(first.level) && Math.abs(ink.baselines.get(i) - mid) < 6f)
+			{
+				assertEquals(Ink.AMBER, ink.inks.get(i));
+				seen = true;
+			}
+		}
+		assertTrue("the level was drawn", seen);
+		// The ring itself, read off a real paint: the pixel on its left edge, on its middle, is the line blue.
+		final BufferedImage img = new BufferedImage(Math.round(ink.width * ZOOM) + 2, Math.round((t[0] + 40) * ZOOM) + 2,
+			BufferedImage.TYPE_INT_ARGB);
+		final Graphics2D g = img.createGraphics();
+		g.scale(ZOOM, ZOOM);
+		final Ink paint = new Ink(g, ink.width, true, null);
+		paint.zoom = ZOOM;
+		BuildList.paint(paint, m, v, 0, ink.width);
+		final float lx = (31f + 3.5f) / 1.5f * paint.gutter();
+		final int px = Math.round((lx - BuildList.DOT / 2f) * ZOOM);
+		final int py = Math.round(mid * ZOOM);
+		boolean blue = false;
+		for (int dx = -1; dx <= 1; dx++)
+		{
+			final int rgb = img.getRGB(px + dx, py);
+			final int r = (rgb >> 16) & 0xff;
+			final int b = rgb & 0xff;
+			blue |= b > 150 && b - r > 60;
+		}
+		assertTrue("the ring is blue", blue);
+	}
+
+	@Test
+	public void p6EveryPartsNameIsOneLineAt175AndMastAndSailsIsSails()
+	{
+		assertEquals("Sails › mahogany", BuildList.listName("Mast & sails › mahogany"));
+		assertEquals("Hull › mahogany", BuildList.listName("Hull › mahogany"));
+		final PanelModel m = model();
+		final Ink ink = ink();
+		final int room = BuildList.wordsRoom(ink, ink.width);
+		int names = 0;
+		for (PanelModel.BoatView v : m.boats)
+		{
+			// Every tier of every part, not only what this account's boats list: the user met one the tests never had.
+			for (Upgrade u : v.upgrades)
+			{
+				for (Part tier : u.tiers)
+				{
+					final String name = Recommend.display(u, tier);
+					assertEquals(name, 1, BuildList.rowNamed(ink, name, BuildList.NAME, room).lines.size());
+					names++;
+				}
+			}
+			for (Recommend.Row r : v.allRoad.openable())
+			{
+				assertEquals(r.name, 1, BuildList.rowNamed(ink, r.name, BuildList.NAME, room).lines.size());
+				names++;
+			}
+		}
+		assertTrue("names were checked", names > 50);
+	}
+
+	@Test
+	public void p3TheSwitchIsDeepBlueWithTheChosenWordWhite()
+	{
+		final PanelModel m = model();
+		for (boolean all : new boolean[]{false, true})
+		{
+			final Ink ink = ink();
+			ink.listAll = all;
+			BuildList.paint(ink, m, skiff(m), 0, ink.width);
+			assertEquals(Ink.RULE, BuildList.SWITCH_ON);
+			assertEquals(all ? Ink.LABEL : Ink.WHITE, ink.inks.get(ink.spoken.indexOf(BuildList.SUGGESTED)));
+			assertEquals(all ? Ink.WHITE : Ink.LABEL, ink.inks.get(ink.spoken.indexOf(BuildList.ALL)));
+		}
+	}
+}

@@ -543,7 +543,7 @@ public class GameFlowTest
 			for (Ink.Region r : view.regions())
 			{
 				if (r.click != null && r.tip == null && r.card == null && !r.wiki.isEmpty() && r.wiki.get(0).equals(partName)
-					&& r.bounds.height >= Math.round(BuildList.STOP) - 2)
+					&& r.bounds.height >= 18)
 				{
 					r.click.run();
 					return;

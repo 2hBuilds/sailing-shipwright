@@ -105,7 +105,7 @@ public class PanelFrameTest
 	@Test
 	public void t1TheViewsZoomFollowsTheTextSize()
 	{
-		assertEquals("150 % is the default zoom", 1.5f, ShipwrightView.DEFAULT_ZOOM, 0f);
+		assertEquals("175 % is the default zoom", 1.75f, ShipwrightView.DEFAULT_ZOOM, 0f);
 		final SailingShipwrightPanel panel = panel(model(3), new ArrayList<>());
 		final int atDefault = cellWidth(panel);
 		panel.setTextSize(100);
@@ -115,7 +115,8 @@ public class PanelFrameTest
 		panel.setTextSize(150);
 		final int large = cellWidth(panel);
 		assertTrue("smaller text lays out in more units: " + small + " " + middle + " " + large, small > middle && middle > large);
-		assertEquals("a panel nobody touched is at 150 %", large, atDefault);
+		panel.setTextSize(175);
+		assertEquals("a panel nobody touched is at 175 %", cellWidth(panel), atDefault);
 	}
 
 	@Test

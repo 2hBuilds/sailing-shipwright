@@ -9,9 +9,10 @@ the parts, their levels, materials and effects from the game's tables - so the n
 rebalance shows up without an update.
 
 The panel is one page with one scroll bar: the boats on top, the two drawings, the boat's numbers, and under them a
-list of what to build next, from the boat as you bought it to level 99. Text is 150% by default and goes from 75% to
-200%; from 100% up nothing is cut, and past 150% the panel rearranges itself (the numbers in two columns, long names
-on two lines) rather than cut anything.
+list of what to build next, from the boat as you bought it to level 99. Text is 175% by default and goes from 75% to
+200%; from 100% up nothing is cut, and past 175% the panel rearranges itself (the numbers in two columns, long names
+on two lines) rather than cut anything. Every row of the build list is one square of the panel's grid, and at 175% a
+row's short line is always one line.
 
 The colours mean the same thing everywhere: **green** - you can build it now ("upgrade available"); **blue** - what
 you have is the best you can build at your level; **amber** - it needs a level; **white** - it is built.
@@ -64,19 +65,21 @@ in the list you are looking at ("3 upgrades available").
 - **Suggested** (the default) lists what helps most players: the parts, the facilities on the boat, and the
   facilities the Barracuda Trials and salvaging want.
 - **All** lists everything that fits the boat: the built parts open, every tier of every part, and every facility a
-  free spot can take that is not on the boat yet, each tier its own row, marked "optional". The choice is kept (the
-  setting "Show every build").
+  free spot can take that is not on the boat yet, each tier its own row; the names of those extras are grey ("grey names: optional extras"). The choice is kept
+  (the setting "Show every build").
 
 - **Built**, folded into one line ("9 built ›") in Suggested; click it to open the built parts in place, dimmed, each
-  with the level its tier needs, under "level 15: the boat as bought" (a raft 1, a skiff 15, a sloop 50). Click a
+  with a tick on the road line and the level its tier needs, under "level 15: the boat as bought" (a raft 1, a skiff 15, a sloop 50). Click a
   built part to open it: what it gives the boat, its tiers, what is next ("upgrade available: adamant", "Next:
   adamant at 72" or "top tier" - a click opens that row) and the wiki link.
 - **What you can build now**, each with a green dot and a short line saying what it does (on a second line when it
-  is long; it is never cut off mid-phrase).
+  is very long; it is never cut off mid-phrase - a long line is shortened to a briefer wording first).
 - **A dashed amber line**, "Sailing lvl 70, you are here".
-- **Later**: every higher tier at its level, and a facility the boat does not have that a free hotspot takes (an
-  inoculation station, a wind catcher, a crystal extractor, a salvaging hook, a salvaging station). A row shows the
-  Sailing level while Sailing is short; one held back by Construction alone reads "C" and its level and comes first.
+- **Later**: every higher tier at its level, each with a light blue ring and its level in amber beside it, and a
+  facility the boat does not have that a free hotspot takes (an inoculation station, a wind catcher, a crystal
+  extractor, a salvaging hook, a salvaging station). A row shows the Sailing level while Sailing is short; one held
+  back by Construction alone reads "C" and its level and comes first.
+- The list calls the mast and sails "Sails" ("Sails › mahogany"), so every name fits on one line.
 - **Level 99**, where nothing is left to build.
 
 Clicking a callout, a hotspot, a stat or a tier scrolls the page to its row or answer; "× back" returns it.
@@ -144,7 +147,7 @@ In RuneLite's settings for the plugin, and in the panel's own settings menu (the
 - **Hide quest boats** (on): boats lent to you by a quest are not shown.
 - **Right-click: Open in wiki** (on).
 - **Show every build** (off): the build list's All - everything that fits the boat, not only the suggestions.
-- **Text size** (150%): makes all of the panel's text bigger or smaller together, from 75% to 200%.
+- **Text size** (175%): makes all of the panel's text bigger or smaller together, from 75% to 200%.
 - **Show only the materials in the bank** (on): with a row's inventory check lit, your bank shows only that part's
   materials. Needs RuneLite's Bank Tags plugin on.
 - **Sidebar icon** (Boat with 2h coin): the sidebar button can be the boat with the 2h coin or the boat alone; the

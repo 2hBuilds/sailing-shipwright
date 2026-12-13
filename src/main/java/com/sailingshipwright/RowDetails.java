@@ -43,7 +43,7 @@ final class RowDetails
 	/** The height the details of {@code r} take in a box {@code w} wide, frame and all. */
 	static float height(Ink ink, PanelModel model, PanelModel.BoatView view, Recommend.Row r, int w)
 	{
-		return run(ink.measuringCopy(), model, view, r, 1f, 0f, w - 6f);
+		return run(ink.measuringCopy(), model, view, r, BuildList.FRAME_X, 0f, BuildList.frameWidth(ink, w));
 	}
 
 	/**

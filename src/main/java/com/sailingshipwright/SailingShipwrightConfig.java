@@ -91,7 +91,7 @@ public interface SailingShipwrightConfig extends Config
 	)
 	default int textSize()
 	{
-		return 150;
+		return 175;
 	}
 
 	@ConfigItem(

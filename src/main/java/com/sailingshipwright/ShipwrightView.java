@@ -81,7 +81,7 @@ final class ShipwrightView extends JComponent
 	 * Everything is laid out at 1/zoom of the panel's width and drawn zoom times bigger, so one number (the "Text
 	 * size" setting) makes all of the type bigger or smaller together and keeps every proportion of the design.
 	 */
-	static final float DEFAULT_ZOOM = 1.5f;
+	static final float DEFAULT_ZOOM = 1.75f;
 
 	private float zoom = DEFAULT_ZOOM;
 	private int laidOutHeight = 200;
@@ -666,6 +666,7 @@ final class ShipwrightView extends JComponent
 		try
 		{
 			final Ink ink = configure(new Ink(g, layoutWidth(w), false, null, heights));
+			ink.exactWidth = w / zoom;
 			final int h = render(ink);
 			regions = ink.regions;
 			layout = ink.layout;
@@ -772,6 +773,7 @@ final class ShipwrightView extends JComponent
 	private Ink configure(Ink ink)
 	{
 		ink.zoom = zoom;
+		ink.gridTop = getY();
 		ink.gatherKey = model.gather == null ? null : model.gather.key;
 		ink.gatherClick = gatherClick;
 		ink.openRow = this::toggleRow;
@@ -816,6 +818,7 @@ final class ShipwrightView extends JComponent
 		try
 		{
 			final Ink ink = configure(new Ink(zoomed, layoutWidth(getWidth()), true, hovered, heights));
+			ink.exactWidth = getWidth() / zoom;
 			final int h = Math.round(render(ink) * zoom);
 			regions = ink.regions;
 			final Ink.Region r = hovered == null ? null : at(new Point(hovered.x + 1, hovered.y + 1));

@@ -191,7 +191,16 @@ final class Ink
 	 * The text size as a zoom (1.5 = 150 %): everything is laid out at 1/zoom of the panel's width, and a pixel icon
 	 * needs to know how big a screen pixel is in layout units.
 	 */
-	float zoom = 1.5f;
+	float zoom = ShipwrightView.DEFAULT_ZOOM;
+	/** The view's top inside the panel, in real pixels: the build list lays its rows on the panel's grid from it. */
+	float gridTop;
+	/**
+	 * The view's exact width in layout units ({@link #width} is it rounded): an opened row's frame keeps the same gap
+	 * on its right as on its left from it. 0 when not known (a bare ink in a test), and {@link #width} stands in.
+	 */
+	float exactWidth;
+	/** The panel's big grid square, in real pixels: the panel draws a heavier line every this many pixels. */
+	static final int GRID_SQUARE = 40;
 
 	/**
 	 * How much of the road's left gutter (the line, the level, the picture) a row keeps: all of it up to 150 % text, and
@@ -261,7 +270,7 @@ final class Ink
 		{
 			g.setColor(c);
 			draw(g, f, s, x, y);
-			said(s, f, x, y);
+			said(s, f, c, x, y);
 		}
 		return x + textWidth(f, s);
 	}
@@ -286,11 +295,18 @@ final class Ink
 	 */
 	List<java.awt.geom.Rectangle2D> marked;
 
-	private void said(String s, Font f, float x, float y)
+	/** The colour of each string in {@link #spoken}, in the same order, when this list is set. */
+	List<Color> inks;
+
+	private void said(String s, Font f, Color c, float x, float y)
 	{
 		if (spoken != null)
 		{
 			spoken.add(s);
+			if (inks != null)
+			{
+				inks.add(c);
+			}
 			if (baselines != null)
 			{
 				baselines.add(y);
@@ -592,7 +608,7 @@ final class Ink
 		{
 			g.setColor(c);
 			draw(g, f, s, x, y);
-			said(s, f, x, y);
+			said(s, f, c, x, y);
 		}
 		return x + width(g, f, s);
 	}
@@ -614,6 +630,8 @@ final class Ink
 	{
 		final Ink m = new Ink(g, width, false, null, heights);
 		m.zoom = zoom;
+		m.gridTop = gridTop;
+		m.exactWidth = exactWidth;
 		m.gatherKey = gatherKey;
 		m.gatherClick = gatherClick;
 		m.openRow = openRow;

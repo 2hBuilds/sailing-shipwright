@@ -23,7 +23,7 @@
 3. **Pick a boat.** Click its tab.
 4. **Read "What to build next".** Click a row to open it in place.
 5. **Click a part or a numbered spot** on the drawing to jump to it in the list.
-6. **Settings.** Click the settings icon at the top: text size up to 200%, the sidebar icon, and the switches.
+6. **Settings.** Click the settings icon at the top: text size (175% by default, up to 200%), the sidebar icon, and the switches.
 
 ## Good to know
 
@@ -37,7 +37,7 @@
 
 <br>
 
-<img width="235" src="images/hub-1-drawing-and-card.png" alt="The panel: a raft's tab, its drawing, its stats and what to build next, from the boat as bought to level 99">
+<img width="235" src="images/hub-1-drawing-and-card.png" alt="The panel: a skiff's tab, its drawing, its stats and the start of what to build next">
 
 </td>
 </tr>
@@ -64,7 +64,7 @@
 
 <br>
 
-<img width="235" src="images/hub-2-material-card.png" alt="A part's tip on the drawing, and a row opened with its tiers, its materials and the right-click wiki menu">
+<img width="235" src="images/hub-2-material-card.png" alt="A row opened in place: what it changes, who wants it, its tiers and its materials">
 
 </td>
 </tr>
@@ -80,9 +80,9 @@
 ## Suggested or All
 
 - **Suggested** lists what helps most: your parts, your facilities, and what the Barracuda Trials and salvaging want.
-- **All** lists everything that fits your boat: every tier of every part, and every facility your free spots can take, marked optional.
+- **All** lists everything that fits your boat: every tier of every part, and every facility your free spots can take, their names in grey.
 - **Built parts open too.** Click one for what it gives your boat, its tiers, what is next and the wiki link.
-- **Long lines wrap** onto a second line instead of being shortened.
+- **One row, one square.** Every row sits in a square of the panel's grid: the level, its dot, the part and a short line of what it does.
 
 </td>
 <td width="28"></td>
@@ -90,7 +90,7 @@
 
 <br>
 
-<img width="235" src="images/hub-4-all-list.png" alt="The build list on All: the built parts, what you can build now with optional facilities, and the levels ahead">
+<img width="235" src="images/hub-4-all-list.png" alt="The build list: what you can build now, the you-are-here line and the levels ahead, one row to a square">
 
 </td>
 </tr>

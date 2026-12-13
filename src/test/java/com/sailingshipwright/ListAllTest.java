@@ -145,7 +145,7 @@ public class ListAllTest
 	// ---- the look
 
 	@Test
-	public void anOptionalRowsShortLineStartsWithOptionalInDimGrey()
+	public void anOptionalRowsShortLineHasNoOptionalWordAndItsNameIsInDimGrey()
 	{
 		final PanelModel m = model(true);
 		final PanelModel.BoatView skiff = boat(m, Boat.SKIFF);
@@ -155,7 +155,7 @@ public class ListAllTest
 		final Ink ink = new Ink(g, 142, false, null);
 		final BuildList.Fitted line = BuildList.lineFor(ink, r, ink.width);
 		g.dispose();
-		assertTrue(line.text, line.text.startsWith("optional · "));
+		assertFalse(line.text, line.text.startsWith("optional"));
 		assertEquals(new java.awt.Color(150, 165, 185), BuildList.OPTIONAL_INK);
 	}
 
@@ -196,7 +196,7 @@ public class ListAllTest
 				}
 				assertTrue(ink.spoken.contains(BuildList.SUGGESTED));
 				assertTrue(ink.spoken.contains(BuildList.ALL));
-				assertEquals(all, ink.spoken.stream().anyMatch(s -> s.startsWith("optional")));
+				assertEquals(all, ink.spoken.contains(BuildList.OPTIONAL_KEY));
 				final String count = BuildList.readyWords(skiff.roadFor(all));
 				assertTrue("the count " + count + " at " + zoom, ink.spoken.contains(count));
 				// Everything said keeps inside the panel's width.
@@ -217,24 +217,26 @@ public class ListAllTest
 	}
 
 	@Test
-	public void anOptionalRowsLineIsWholeOnTwoLinesOrThreeWhenTwoAreNotEnough()
+	public void anOptionalRowsLineIsOneOfItsFormsOnOneLineAt175AndWholeWhenItWrapsAt200()
 	{
 		final PanelModel m = model(true);
 		final PanelModel.BoatView skiff = boat(m, Boat.SKIFF);
-		final Ink ink = paintAll(m, skiff, 1.5f, true);
-		int wrapped = 0;
+		final Ink ink = paintAll(m, skiff, 1.75f, true);
 		for (Recommend.Row r : optional(skiff.allRoad))
 		{
 			final BuildList.Fitted f = BuildList.lineFor(ink, r, ink.width);
-			assertTrue(r.name + ": " + f.lines, f.lines.size() <= BuildList.MOST_LINES);
-			assertEquals(r.name + " whole", BuildList.OPTIONAL + r.line, joined(f));
-			wrapped += f.lines.size() > 1 ? 1 : 0;
+			assertEquals(r.name + ": " + f.lines, 1, f.lines.size());
+			assertTrue(r.name + ": " + f.text, BuildList.forms(r.line).contains(f.text));
 		}
-		assertTrue("some optional line needs two lines at 150 %", wrapped > 0);
-		for (String name : new String[]{"Fathom stone", "Ballistic attractor", "Bosun's workbench"})
+		final Ink wide = paintAll(m, skiff, 2.0f, true);
+		for (Recommend.Row r : optional(skiff.allRoad))
 		{
-			final Recommend.Row r = optional(skiff.allRoad).stream().filter(x -> x.name.equals(name)).findFirst().orElseThrow(AssertionError::new);
-			assertEquals(name, BuildList.OPTIONAL + r.line, joined(BuildList.lineFor(ink, r, ink.width)));
+			final BuildList.Fitted f = BuildList.lineFor(wide, r, wide.width);
+			assertTrue(r.name + ": " + f.lines, f.lines.size() <= BuildList.MOST_LINES);
+			if (f.lines.size() > 1)
+			{
+				assertTrue(r.name + " is its first clause whole: " + joined(f), r.line.startsWith(joined(f)));
+			}
 		}
 	}
 
@@ -264,7 +266,7 @@ public class ListAllTest
 	{
 		final PanelModel m = model(true);
 		final PanelModel.BoatView skiff = boat(m, Boat.SKIFF);
-		for (float zoom : new float[]{1.0f, 1.5f, 2.0f})
+		for (float zoom : new float[]{1.0f, 1.75f, 2.0f})
 		{
 			final Ink ink = paintAll(m, skiff, zoom, true);
 			final List<float[]> tops = new ArrayList<>();
@@ -276,19 +278,23 @@ public class ListAllTest
 				final float[] t = ink.layout.tops.get(r.id());
 				assertNotNull(r.id(), t);
 				tops.add(t);
-				final boolean wraps = BuildList.lineFor(ink, r, ink.width).lines.size() > 1;
+				final boolean wraps = BuildList.lineFor(ink, r, ink.width).lines.size() > 1
+					|| BuildList.rowNamed(ink, r.name, BuildList.NAME, BuildList.wordsRoom(ink, ink.width)).lines.size() > 1;
 				two += wraps ? 1 : 0;
-				assertTrue(r.name, wraps ? t[1] > BuildList.STOP + 1 : Math.abs(t[1] - BuildList.STOP) < 0.01f);
-				assertEquals(r.name, BuildList.STOP + (BuildList.lineFor(ink, r, ink.width).lines.size() - 1) * BuildList.SHORT_EXTRA, t[1], 0.01f);
-			}
+				assertEquals(r.name, BuildList.cell(ink) * (wraps ? 2 : 1), t[1], 0.01f);
+							}
 			tops.sort((x, y) -> Float.compare(x[0], y[0]));
 			for (int i = 0; i + 1 < tops.size(); i++)
 			{
 				assertTrue("rows meet but do not overlap", tops.get(i + 1)[0] >= tops.get(i)[0] + tops.get(i)[1] - 0.01f);
 			}
-			if (zoom == 1.5f)
+			if (zoom == 2.0f)
 			{
 				assertTrue(two > 0);
+			}
+			else if (zoom == 1.75f)
+			{
+				assertEquals("one line each at 175 %", 0, two);
 			}
 		}
 	}

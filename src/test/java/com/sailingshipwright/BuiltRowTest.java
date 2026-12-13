@@ -72,7 +72,8 @@ public class BuiltRowTest
 	{
 		for (Ink.Region r : ink.regions)
 		{
-			if (r.click != null && !r.wiki.isEmpty() && r.wiki.get(0).equals(row.part.name) && r.bounds.height < Math.round(BuildList.STOP))
+			if (r.click != null && !r.wiki.isEmpty() && r.wiki.get(0).equals(row.part.name)
+				&& r.bounds.y == Math.round(ink.layout.tops.get(row.id())[0]))
 			{
 				return r;
 			}
@@ -160,7 +161,8 @@ public class BuiltRowTest
 		view.getPreferredSize();
 		for (Ink.Region r : view.regions())
 		{
-			if (r.click != null && !r.wiki.isEmpty() && r.wiki.get(0).equals(row.part.name) && r.bounds.width > 100 && r.bounds.height < Math.round(BuildList.STOP))
+			if (r.click != null && !r.wiki.isEmpty() && r.wiki.get(0).equals(row.part.name) && r.bounds.width > 100
+				&& r.bounds.y == Math.round(view.listLayout().tops.get(row.id())[0]))
 			{
 				return r;
 			}
@@ -232,7 +234,7 @@ public class BuiltRowTest
 		Ink.Region next = null;
 		for (Ink.Region r : view.regions())
 		{
-			if (r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null && r.bounds.y > at[0] + BuildList.STOP
+			if (r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null && r.bounds.y > at[0] + 40f / ShipwrightView.DEFAULT_ZOOM
 				&& r.bounds.y < at[0] + at[1] && r.bounds.height == Math.round(RowDetails.LINE_H) && r.bounds.width > 100)
 			{
 				next = r;

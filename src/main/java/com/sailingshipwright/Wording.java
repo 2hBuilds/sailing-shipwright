@@ -98,6 +98,28 @@ final class Wording
 		}
 	}
 
+	/** The build list's shorter wording of the sentences above that run long; an opened row keeps the full sentence. */
+	private static final Map<String, String> BRIEF = new LinkedHashMap<>();
+
+	static
+	{
+		BRIEF.put("higher salvage success chance", "better salvage odds");
+		BRIEF.put("cuts more offcuts per tick", "more offcuts per tick");
+		BRIEF.put("crew repair the boat with repair kits from the cargo hold", "crew repairs at sea");
+		BRIEF.put("locate trawling shoals", "finds trawling shoals");
+		BRIEF.put("passive boat effect from its ale", "passive ale effect");
+		BRIEF.put("stop and hold position", "holds position");
+		BRIEF.put("also Teleport to Boat", "Teleport to Boat");
+		BRIEF.put("60% of fired cannonballs come back", "saves 60% of shots");
+		BRIEF.put(NO_CHANGE, "no stat change");
+	}
+
+	/** The list's shorter wording of {@code line}, or null when it has none. */
+	static String brief(String line)
+	{
+		return BRIEF.get(line);
+	}
+
 	/** The one-line effect of an upgrade: its first three changes, else its sentence, else the DB description. */
 	static String summary(List<StatDelta.Change> changes, Part target)
 	{
