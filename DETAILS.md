@@ -23,9 +23,11 @@ One tab per boat you own, in the game's slot order. The open boat's tab is wide:
 is (aboard now, the dock's name, at the shipyard, Lost, Capsized or Bottled), its name, and **Δn**, the number of
 things you can build now. The other boats are narrow tabs: with two boats, the number, the type and the count; with
 three or more, the number, the type under it and an amber dot when an upgrade is available there. Click a narrow tab to
-open that boat. The panel opens on the boat you are on, else the last one you boarded. The header shows your real
-Sailing and Construction levels and the boats you own against the limit for your Sailing level (1, 2, 3, 4 and 5
-boats at Sailing 1, 15, 50, 78 and 91). Boats lent to you by a quest are hidden unless you turn that setting off.
+open that boat. The panel opens on the boat you are on, else the last one you boarded. The header is the wheel and the name on two lines with the Discord and settings icons at the top right, a thin rule,
+and one row under it: your real Sailing and Construction levels at the left and **BOATS** (the boats you own against the
+limit for your Sailing level: 1, 2, 3, 4 and 5 boats at Sailing 1, 15, 50, 78 and 91) at the right; at big text sizes
+the boats move to a line of their own. Logged out, or with no boat yet, the panel shows a faint skiff with nothing
+built and a centred line saying what to do ("Log in to see your boats"). Boats lent to you by a quest are hidden unless you turn that setting off.
 
 **The eye** at the bottom right of the open tab hides the two drawings, so the list below gets their room. Click it
 again to bring them back. The choice is kept in the setting "Hide boat drawings".
@@ -147,7 +149,8 @@ In RuneLite's settings for the plugin, and in the panel's own settings menu (the
 - **Hide quest boats** (on): boats lent to you by a quest are not shown.
 - **Right-click: Open in wiki** (on).
 - **Show every build** (off): the build list's All - everything that fits the boat, not only the suggestions.
-- **Text size** (175%): makes all of the panel's text bigger or smaller together, from 75% to 200%.
+- **Text size** (175%): makes all of the panel's text bigger or smaller together, from 75% to 200%. Version 1.3.1
+  sets everyone to 175% once, when it first starts; any size you pick after that is kept.
 - **Show only the materials in the bank** (on): with a row's inventory check lit, your bank shows only that part's
   materials. Needs RuneLite's Bank Tags plugin on.
 - **Sidebar icon** (Boat with 2h coin): the sidebar button can be the boat with the 2h coin or the boat alone; the

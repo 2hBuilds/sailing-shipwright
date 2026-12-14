@@ -41,6 +41,8 @@ public class SailingShipwrightPluginFlowTest
 	private ItemManager itemManager;
 	private SailingShipwrightPlugin plugin;
 	private SailingShipwrightConfig.SidebarIcon chosen = SailingShipwrightConfig.SidebarIcon.BOAT_AND_COIN;
+	private ConfigManager configManager;
+	private boolean movedTo175;
 
 	@Before
 	public void setUp()
@@ -48,7 +50,7 @@ public class SailingShipwrightPluginFlowTest
 		clientToolbar = Mockito.mock(ClientToolbar.class);
 		client = Mockito.mock(Client.class);
 		itemManager = Mockito.mock(ItemManager.class);
-		final ConfigManager configManager = Mockito.mock(ConfigManager.class);
+		configManager = Mockito.mock(ConfigManager.class);
 		// The client thread runs a task at once, in the caller's thread, so a start-up that hands work to it is seen.
 		final ClientThread clientThread = Mockito.mock(ClientThread.class);
 		Mockito.doAnswer(call ->
@@ -82,8 +84,36 @@ public class SailingShipwrightPluginFlowTest
 				{
 					return chosen;
 				}
+
+				@Override
+				public boolean textSizeSetTo175()
+				{
+					return movedTo175;
+				}
 			});
 		}).injectMembers(plugin);
+	}
+
+	@Test
+	public void theFirstStartOfThisVersionSetsTheTextSizeTo175AndMarksItDone()
+	{
+		movedTo175 = false;
+		plugin.startUp();
+		verify(configManager).setConfiguration(SailingShipwrightConfig.GROUP, SailingShipwrightConfig.TEXT_SIZE, (Object) 175);
+		verify(configManager).setConfiguration(SailingShipwrightConfig.GROUP, SailingShipwrightConfig.TEXT_SIZE_SET, (Object) true);
+		plugin.shutDown();
+	}
+
+	@Test
+	public void onceMarkedTheTextSizeIsLeftAsThePlayerSetIt()
+	{
+		movedTo175 = true;
+		plugin.startUp();
+		verify(configManager, Mockito.never()).setConfiguration(Mockito.eq(SailingShipwrightConfig.GROUP),
+			Mockito.eq(SailingShipwrightConfig.TEXT_SIZE), Mockito.<Object>any());
+		verify(configManager, Mockito.never()).setConfiguration(Mockito.eq(SailingShipwrightConfig.GROUP),
+			Mockito.eq(SailingShipwrightConfig.TEXT_SIZE_SET), Mockito.<Object>any());
+		plugin.shutDown();
 	}
 
 	@Test

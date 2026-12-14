@@ -25,6 +25,7 @@ public interface SailingShipwrightConfig extends Config
 	String FILTER_BANK = "filterBank";
 	String SIDEBAR_ICON = "sidebarIcon";
 	String LIST_ALL = "listAll";
+	String TEXT_SIZE_SET = "textSizeSetTo175";
 
 	@ConfigItem(
 		keyName = SHOW_LOCKED,
@@ -112,6 +113,23 @@ public interface SailingShipwrightConfig extends Config
 		position = 9
 	)
 	default boolean listAll()
+	{
+		return false;
+	}
+
+	/**
+	 * Hidden: set once the text size has been moved to 175 %. 1.3.0 made 175 % the default, but RuneLite had saved
+	 * the old default for everyone who ran an earlier version, so 1.3.1 sets every player to 175 % once
+	 * (the user's word, 2026-12-13: "i want all to get set to 175%"); from then on the player's own choice sticks.
+	 */
+	@ConfigItem(
+		keyName = TEXT_SIZE_SET,
+		name = "",
+		description = "",
+		hidden = true,
+		position = 10
+	)
+	default boolean textSizeSetTo175()
 	{
 		return false;
 	}

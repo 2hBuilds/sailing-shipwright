@@ -3,6 +3,7 @@ package com.sailingshipwright;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -851,11 +852,7 @@ final class ShipwrightView extends JComponent
 		final int w = ink.width;
 		if (!model.loggedIn || model.boats.isEmpty())
 		{
-			final String head = !model.loggedIn ? "Log in to see your boats." : "No boats yet.";
-			final String line = !model.loggedIn ? "Every boat you own, what each upgrade does and what it needs."
-				: "Buy a boat from a shipwright and it shows here with its upgrades.";
-			final int y = ink.paragraph(head, Ink.ui(12f, true, 0.6f), Ink.WHITE, 4, 10, w - 8, 15);
-			return ink.paragraph(line, Ink.ui(9f, false, 0f), Ink.MUTED, 4, y + 4, w - 8, 11.5f) + 8;
+			return emptyScreen(ink, model, w);
 		}
 		final PanelModel.BoatView view = current();
 		final Consumer<String> select = this::select;
@@ -890,6 +887,36 @@ final class ShipwrightView extends JComponent
 		y += 2;
 		// What to build next: the title and the road, on the page under the stats.
 		return BuildList.paint(ink, model, view, y, w);
+	}
+
+	/** The logged-out screen's words, and the words of a logged-in account with no boat. */
+	static final String LOGGED_OUT_HEAD = "Log in to see your boats";
+	static final String LOGGED_OUT_BODY = "Every boat you own, what each upgrade does, and what it needs.";
+	static final String NO_BOATS_HEAD = "No boats yet.";
+	static final String NO_BOATS_BODY = "Buy a boat from a shipwright and it shows here with its upgrades.";
+
+	/**
+	 * The screen with no boat to show: a faint skiff with nothing built (no states, no clicks, no tips), then a bold
+	 * line and a grey one, both centred. The sizes are real pixels (15 and 12) at any text size, set in layout units.
+	 */
+	static int emptyScreen(Ink ink, PanelModel model, int w)
+	{
+		final float z = ink.zoom;
+		final String head = model.loggedIn ? NO_BOATS_HEAD : LOGGED_OUT_HEAD;
+		final String body = model.loggedIn ? NO_BOATS_BODY : LOGGED_OUT_BODY;
+		final int drawW = Math.round(w * 0.8f);
+		int y = BoatDrawing.paintBlank(ink, Boat.SKIFF, (w - drawW) / 2, Math.round(10 / z), drawW);
+		final Font headFont = ink.shrink(head, Ink.ui(15f / z, true, 0f), w - Math.round(16 / z));
+		final int headTop = y + Math.round(12 / z);
+		ink.text(head, headFont, Ink.WHITE, (w - ink.textWidth(headFont, head)) / 2, ink.baseline(headFont, headTop, 20f / z));
+		final Font bodyFont = Ink.ui(12f / z, false, 0f);
+		float lineTop = headTop + 22f / z;
+		for (String line : ink.wrap(body, bodyFont, w - Math.round(32 / z)))
+		{
+			ink.text(line, bodyFont, Ink.LABEL, (w - ink.textWidth(bodyFont, line)) / 2, ink.baseline(bodyFont, Math.round(lineTop), 16f / z));
+			lineTop += 16f / z;
+		}
+		return Math.round(lineTop + 12f / z);
 	}
 
 	/** The dot grid of the drawing sheet. */

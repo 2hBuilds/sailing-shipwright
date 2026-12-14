@@ -170,22 +170,23 @@ public class PanelFrameTest
 					header.paint(g);
 					final Ink ink = header.lastInk;
 					assertNotNull(ink);
-					final float scale = percent / 100f / 1.25f;
+					// The header is drawn in real pixels, its sizes following the text size from 175 %.
+					final float f = percent / 175f;
 					final String what = percent + " %, " + px + " px, logged " + (in ? "in" : "out");
 					final int pair = ((java.awt.Container) header.getComponent(0)).getPreferredSize().width;
-					final float unitsWide = px / scale;
+					final float unitsWide = px;
 					assertEquals(what, Collections.emptyList(), ink.cut);
 					assertFalse(what + ": the header says something", ink.spoken.isEmpty());
 					assertInsideAndClear(what, ink);
 					for (int i = 0; i < ink.spoken.size(); i++)
 					{
 						final float end = ink.starts.get(i) + Ink.width(ink.g, ink.fonts.get(i), ink.spoken.get(i).stripTrailing());
-						if (ink.baselines.get(i) <= 18f)
+						if (ink.baselines.get(i) <= Math.round((22 - 6) * f) + 1f)
 						{
 							assertTrue(what + ": \"" + ink.spoken.get(i) + "\" keeps clear of the support pair: " + end + " of " + unitsWide
-								+ ", pair " + pair / scale, end <= unitsWide - pair / scale + 0.5f);
+								+ ", pair " + pair, end <= unitsWide - pair + 0.5f);
 						}
-						assertTrue(what + ": inside the header's height", ink.baselines.get(i) <= header.getHeight() / scale - 1f);
+						assertTrue(what + ": inside the header's height", ink.baselines.get(i) <= header.getHeight() - 1f);
 					}
 					if (in)
 					{

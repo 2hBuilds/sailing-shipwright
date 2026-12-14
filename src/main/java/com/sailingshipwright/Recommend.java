@@ -571,6 +571,9 @@ final class Recommend
 			}
 		}
 		built.sort((a, b) -> Integer.compare(a.part.sailing, b.part.sailing));
+		// The rows to build now by the level their tier needs too, now that each shows it (the user, 2026-12-13): the
+		// whole road counts upward. The sort is stable, so rows of one level keep the parts' order.
+		now.sort((a, b) -> Integer.compare(a.part == null ? 0 : a.part.sailing, b.part == null ? 0 : b.part.sailing));
 		later.sort((a, b) ->
 		{
 			final boolean ca = a.part.sailing <= levels.sailing;

@@ -418,28 +418,6 @@ final class Ink
 		return out;
 	}
 
-	/** Text shrunk (then cut) to fit {@code max} px; returns the x after it. */
-	int fitText(String s, Font f, Color c, int x, int y, int max)
-	{
-		final Font sized = shrink(s, f, max);
-		return text(fit(s, sized, max), sized, c, x, y);
-	}
-
-	/** {@code s} cut with an ellipsis to fit {@code max} px. */
-	String fit(String s, Font f, int max)
-	{
-		if (textWidth(f, s) <= max)
-		{
-			return s;
-		}
-		String t = s;
-		while (t.length() > 1 && textWidth(f, t + "…") > max)
-		{
-			t = t.substring(0, t.length() - 1);
-		}
-		cut.add(s);
-		return t + "…";
-	}
 
 	/** Word-wraps {@code s} into lines no wider than {@code max}; the first line may be {@code firstMax} wide. */
 	List<String> wrap(String s, Font f, int firstMax, int max)
@@ -477,21 +455,6 @@ final class Ink
 	{
 		final FontMetrics m = metrics(f);
 		return Math.round(top + (lh + m.getAscent() - m.getDescent()) / 2f);
-	}
-
-	/**
-	 * Draws wrapped text with line height {@code lh}, its first line's top at {@code top}; returns the y under the
-	 * last line.
-	 */
-	int paragraph(String s, Font f, Color c, int x, int top, int max, float lh)
-	{
-		float y = top;
-		for (String line : wrap(s, f, max))
-		{
-			text(line, f, c, x, baseline(f, Math.round(y), lh));
-			y += lh;
-		}
-		return Math.round(y);
 	}
 
 	void fill(Color c, int x, int y, int w, int h)

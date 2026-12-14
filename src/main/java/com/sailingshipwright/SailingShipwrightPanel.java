@@ -46,8 +46,6 @@ public class SailingShipwrightPanel extends PluginPanel
 	static final String RESET_TEXT = "Reset to default";
 	static final String OK_TEXT = "OK";
 
-	/** The zoom at which the header is drawn at its own size (the header is sized against 125 %, as it always was). */
-	private static final float HEADER_BASE_ZOOM = 1.25f;
 	/** The biggest text size the setting takes, in percent. */
 	static final int MAX_PERCENT = 200;
 	/** The panel's side padding, in px: 225 - 2 x 6 = 213, the standard content width. */
@@ -69,6 +67,8 @@ public class SailingShipwrightPanel extends PluginPanel
 	private final List<IconChoice> iconChoices = new ArrayList<>();
 	private final JPopupMenu menu;
 	private final Header header = new Header();
+	/** The strip the support pair sits in, moved so the icons stay level with the title's first line. */
+	private final JPanel pairRow = new JPanel(new BorderLayout());
 	private final ShipwrightView view;
 	private long closedAtNanos = System.nanoTime() - 2 * REOPEN_GUARD_NANOS;
 
@@ -101,19 +101,26 @@ public class SailingShipwrightPanel extends PluginPanel
 		setBorder(new EmptyBorder(PADDING, PADDING, PADDING, PADDING));
 		header.setLayout(new BorderLayout());
 		header.setOpaque(false);
-		final JPanel pairRow = new JPanel(new BorderLayout());
 		pairRow.setOpaque(false);
 		pairRow.add(support.supportPair(settingsIcon()), BorderLayout.NORTH);
 		header.add(pairRow, BorderLayout.EAST);
 		add(header, BorderLayout.NORTH);
 		add(view, BorderLayout.CENTER);
+		placePair();
+	}
+
+	/** Puts the support pair where the header's design has it: its top level with the title, its right edge on the header's inset. */
+	private void placePair()
+	{
+		pairRow.setBorder(new EmptyBorder(header.pairTop(), 0, 0, header.inset()));
 	}
 
 	/** Sets the text size, in percent (Swing thread). */
 	void setTextSize(int percent)
 	{
 		final float z = Math.max(75, Math.min(MAX_PERCENT, percent)) / 100f;
-		header.scale = z / HEADER_BASE_ZOOM;
+		header.zoom = z;
+		placePair();
 		header.revalidate();
 		header.repaint();
 		view.setZoom(z);
@@ -179,58 +186,169 @@ public class SailingShipwrightPanel extends PluginPanel
 		Ink lastInk;
 
 		private PanelModel model = PanelModel.LOGGED_OUT;
-		/** The header's size against the default text size. */
-		private float scale = ShipwrightView.DEFAULT_ZOOM / HEADER_BASE_ZOOM;
+		/** The text size as a zoom (1.75 = 175 %); the header is drawn in real pixels, its sizes following it. */
+		private float zoom = ShipwrightView.DEFAULT_ZOOM;
 
-		/** The title, and its two halves for when it takes two lines. */
-		static final String TITLE = "2h SAILING SHIPWRIGHT";
+		/** The title's two lines. */
 		static final String TITLE_TOP = "2h SAILING";
 		static final String TITLE_BOTTOM = "SHIPWRIGHT";
-		/** The title's own size, and the least it may be set on one line, in real pixels: under it the title takes two. */
+		/** The family's "2h" colour (the kit's STANDARD.md: the title's "2h" in RuneLite's brand orange, the rest white). */
+		static final java.awt.Color BRAND = net.runelite.client.ui.ColorScheme.BRAND_ORANGE;
+
+		/** Draws a line of the title: its "2h" in {@link #BRAND}, the rest white. */
+		private static void title(Ink ink, String line, java.awt.Font f, int x, int y)
+		{
+			if (line.startsWith("2h"))
+			{
+				final int after = ink.text("2h", f, BRAND, x, y);
+				ink.text(line.substring(2), f, Ink.WHITE, after, y);
+			}
+			else
+			{
+				ink.text(line, f, Ink.WHITE, x, y);
+			}
+		}
+
+		/**
+		 * The header is laid out in pixels as they are at 175 % text ({@link #REF_ZOOM}, measured from the panel's edge)
+		 * and every size and step follows the text size from there.
+		 */
+		private static final float REF_ZOOM = 1.75f;
+		/** The panel's own padding the header sits inside, in px. */
+		private static final int PAD = 6;
+		/** The type, in px at 175 %: the title, the stats' words and their numbers; nothing is drawn under {@link #MIN_PX}. */
 		private static final float TITLE_SIZE = 15f;
-		private static final float ONE_LINE_MIN_PX = 9.5f;
-		/** The header's height in layout units on one line and on two. */
-		private static final int HEIGHT_ONE = 40;
-		private static final int HEIGHT_TWO = 54;
+		private static final float TITLE_TRACK = 1.2f;
+		private static final float LABEL_SIZE = 10.5f;
+		private static final float NUMBER_SIZE = 12f;
+		private static final float MIN_PX = 7f;
+		/** Where things sit, in px from the panel's top edge at 175 %: the title's two baselines, the wheel, the rule, the stats. */
+		private static final float TITLE_BASE_1 = 22f;
+		private static final float TITLE_BASE_2 = 39f;
+		private static final float WHEEL_CENTRE_Y = 26f;
+		private static final float WHEEL_RADIUS = 14f;
+		private static final float ICON_TOP = 11f;
+		private static final float RULE_Y = 50f;
+		private static final float STATS_BASE = 66f;
+		private static final float STATS_BOTTOM = 72f;
+		private static final float OUT_BOTTOM = 52f;
+		/** The gap between the two levels, and the step to a line of its own for the boats, in px at 175 %. */
+		private static final float LEVELS_GAP = 10f;
+		private static final float OWN_LINE = 16f;
+
+		private float f()
+		{
+			return zoom / REF_ZOOM;
+		}
+
+		/** The distance of the content from the header's own edges: 8 px from the panel's edge at 175 %, never under 2. */
+		int inset()
+		{
+			return Math.max(2, Math.round(8 * f()) - PAD);
+		}
+
+		/** A y measured from the panel's top edge at 175 %, as a y in the header at this text size. */
+		private float y(float mock)
+		{
+			return (mock - PAD) * f();
+		}
+
+		/** What the icons' strip needs above them so their top is level with the title's first line, in px. */
+		int pairTop()
+		{
+			return Math.max(0, Math.round(y(ICON_TOP)) - 2);
+		}
+
+		private Ink measuring()
+		{
+			final java.awt.image.BufferedImage scratch = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+			return new Ink(scratch.createGraphics(), 1, false, null);
+		}
+
+		private java.awt.Font labelFont()
+		{
+			return Ink.ui(Math.max(MIN_PX, LABEL_SIZE * f()), false, 0.4f * f());
+		}
+
+		private java.awt.Font numberFont()
+		{
+			return Ink.ui(Math.max(MIN_PX, NUMBER_SIZE * f()), true, 0f);
+		}
+
+		private String boatsText()
+		{
+			return model.owned + "/" + model.levels.boatLimit();
+		}
+
+		/** The two levels' width on the stats row, with the gap between them. */
+		private int levelsWidth(Ink ink)
+		{
+			final java.awt.Font label = labelFont();
+			final java.awt.Font number = numberFont();
+			return ink.textWidth(label, "SAILING ") + ink.textWidth(number, String.valueOf(model.levels.sailing))
+				+ Math.round(LEVELS_GAP * f()) + ink.textWidth(label, "CONSTR. ")
+				+ ink.textWidth(number, String.valueOf(model.levels.construction));
+		}
+
+		private int boatsWidth(Ink ink)
+		{
+			return ink.textWidth(labelFont(), "BOATS ") + ink.textWidth(numberFont(), boatsText());
+		}
+
+		/** Whether the boats go on a line of their own at a header {@code px} wide: the levels and the boats do not fit one row. */
+		boolean boatsOnOwnLine(int px)
+		{
+			if (!model.loggedIn)
+			{
+				return false;
+			}
+			final Ink ink = measuring();
+			try
+			{
+				return levelsWidth(ink) + LEVELS_GAP * f() + boatsWidth(ink) > px - 2 * inset();
+			}
+			finally
+			{
+				ink.g.dispose();
+			}
+		}
 
 		@Override
 		public Dimension getPreferredSize()
 		{
 			final int px = getWidth() > 0 ? getWidth() : 213;
 			final Dimension base = super.getPreferredSize();
-			return new Dimension(base.width, Math.round((twoLines(px) ? HEIGHT_TWO : HEIGHT_ONE) * scale));
+			if (!model.loggedIn)
+			{
+				return new Dimension(base.width, Math.round(y(OUT_BOTTOM)));
+			}
+			return new Dimension(base.width, Math.round(y(STATS_BOTTOM)) + (boatsOnOwnLine(px) ? Math.round(OWN_LINE * f()) : 0));
 		}
 
-		/** What the support pair at the right takes of the title's line, in layout units. */
-		private int reserved()
+		/** What the support pair at the right takes of the title's line, in px. */
+		private int pairWidth()
 		{
 			final java.awt.Component pair = getComponentCount() > 0 ? getComponent(0) : null;
-			final int px = pair == null ? 42 : pair.getPreferredSize().width;
-			return Math.max(42, Math.round(px / scale) + 4);
+			return pair == null ? 42 : pair.getPreferredSize().width;
 		}
 
-		/** Whether the title takes two lines at a header {@code px} wide: on one it would be set under 9.5 real pixels or cut. */
-		boolean twoLines(int px)
+		/** The ship's wheel, as the design draws it: two rings, eight spokes with a handle at each end. */
+		private static void wheel(Graphics2D g, double cx, double cy, double r)
 		{
-			final java.awt.image.BufferedImage scratch = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-			final Graphics2D g = scratch.createGraphics();
-			try
+			g.setColor(Ink.LINE);
+			g.setStroke(new java.awt.BasicStroke(Math.max(1f, (float) (r * 0.13))));
+			g.draw(new java.awt.geom.Ellipse2D.Double(cx - r * 0.72, cy - r * 0.72, r * 1.44, r * 1.44));
+			g.draw(new java.awt.geom.Ellipse2D.Double(cx - r * 0.22, cy - r * 0.22, r * 0.44, r * 0.44));
+			for (int i = 0; i < 8; i++)
 			{
-				final Ink ink = new Ink(g, Math.round(px / scale), false, null);
-				final java.awt.Font one = ink.shrink(TITLE, Ink.ui(TITLE_SIZE, true, 1.2f), ink.width - reserved() - 28);
-				return one.getSize2D() * scale < ONE_LINE_MIN_PX || ink.textWidth(one, TITLE) > ink.width - reserved() - 28;
+				final double a = Math.PI / 4 * i;
+				g.draw(new java.awt.geom.Line2D.Double(cx + Math.cos(a) * r * 0.22, cy + Math.sin(a) * r * 0.22,
+					cx + Math.cos(a) * r, cy + Math.sin(a) * r));
+				final double hx = cx + Math.cos(a) * r;
+				final double hy = cy + Math.sin(a) * r;
+				g.fill(new java.awt.geom.Ellipse2D.Double(hx - r * 0.09, hy - r * 0.09, r * 0.18, r * 0.18));
 			}
-			finally
-			{
-				g.dispose();
-			}
-		}
-
-		private int levelsWidth(Ink ink, float size)
-		{
-			final java.awt.Font sub = Ink.ui(size, false, 0.4f);
-			final java.awt.Font num = Ink.mono(size + 1, true);
-			return ink.textWidth(sub, "SAILING CONSTR. ") + ink.textWidth(num, model.levels.sailing + "" + model.levels.construction) + 5;
+			g.setStroke(Ink.THIN);
 		}
 
 		@Override
@@ -239,8 +357,8 @@ public class SailingShipwrightPanel extends PluginPanel
 			final Graphics2D g = (Graphics2D) graphics.create();
 			try
 			{
-				g.scale(scale, scale);
-				final int width = Math.round(getWidth() / scale);
+				final float f = f();
+				final int width = getWidth();
 				final Ink ink = new Ink(g, width, true, null);
 				if (record)
 				{
@@ -248,61 +366,38 @@ public class SailingShipwrightPanel extends PluginPanel
 					ink.fonts = new java.util.ArrayList<>();
 					ink.starts = new java.util.ArrayList<>();
 					ink.baselines = new java.util.ArrayList<>();
+					ink.inks = new java.util.ArrayList<>();
 					lastInk = ink;
 				}
-				final boolean two = twoLines(getWidth());
-				// On two lines the title sits on the first two, the levels and the boats under them from the left edge.
-				final int base = two ? 46 : 33;
-				final int levelsX = two ? 2 : 28;
-				g.setColor(Ink.LINE);
-				g.setStroke(new java.awt.BasicStroke(1.2f));
-				final int cx = 12;
-				final int cy = 15;
-				g.drawOval(cx - 8, cy - 8, 16, 16);
-				g.drawOval(cx - 3, cy - 3, 6, 6);
-				for (int i = 0; i < 8; i++)
-				{
-					final double a = Math.PI / 4 * i;
-					g.drawLine(cx + (int) Math.round(Math.cos(a) * 3), cy + (int) Math.round(Math.sin(a) * 3),
-						cx + (int) Math.round(Math.cos(a) * 11), cy + (int) Math.round(Math.sin(a) * 11));
-				}
-				g.setStroke(Ink.THIN);
-				final int right = width - reserved();
-				final java.awt.Font titleFont = Ink.ui(TITLE_SIZE, true, 1.2f);
-				if (two)
-				{
-					final java.awt.Font top = ink.shrink(TITLE_TOP, titleFont, right - 28);
-					final java.awt.Font bottom = ink.shrink(TITLE_BOTTOM, titleFont, width - 2 - 28);
-					final java.awt.Font both = top.getSize2D() < bottom.getSize2D() ? top : bottom;
-					ink.text(TITLE_TOP, both, Ink.WHITE, 28, 15);
-					ink.text(TITLE_BOTTOM, both, Ink.WHITE, 28, 15 + Math.round(both.getSize2D() * 1.15f));
-				}
-				else
-				{
-					ink.fitText(TITLE, titleFont, Ink.WHITE, 28, 16, right - 28);
-				}
+				final int inset = inset();
+				// The wheel, centred on the two title lines; the title beside it on two lines.
+				final double radius = WHEEL_RADIUS * f;
+				wheel(g, inset + radius, y(WHEEL_CENTRE_Y), radius);
+				final int titleX = inset + Math.round(36 * f);
+				final java.awt.Font titleFont = Ink.ui(Math.max(MIN_PX, TITLE_SIZE * f), true, TITLE_TRACK * f);
+				final java.awt.Font top = ink.shrink(TITLE_TOP, titleFont, width - pairWidth() - 4 - titleX);
+				final java.awt.Font bottom = ink.shrink(TITLE_BOTTOM, titleFont, width - inset - titleX);
+				final java.awt.Font both = top.getSize2D() < bottom.getSize2D() ? top : bottom;
+				title(ink, TITLE_TOP, both, titleX, Math.round(y(TITLE_BASE_1)));
+				ink.text(TITLE_BOTTOM, both, Ink.WHITE, titleX, Math.round(y(TITLE_BASE_2)));
+				// The rule under the title, from one inset to the other.
+				final int rule = Math.round(y(RULE_Y));
+				g.setColor(Ink.RULE);
+				g.fillRect(inset, rule, width - 2 * inset, 1);
 				if (model.loggedIn)
 				{
-					final int bx = ink.textRight(model.owned + "/" + model.levels.boatLimit(), Ink.mono(14f, true), Ink.WHITE,
-						width - 1, base + 1);
-					// The levels take what is left of the line, a size smaller if they must; "BOATS" goes when it is short.
-					final java.awt.Font boatsFont = Ink.ui(8.5f, false, 0.6f);
-					final boolean room = levelsWidth(ink, 9f) <= bx - 1 - ink.textWidth(boatsFont, "BOATS ") - 8 - levelsX;
-					final int boatsX = room ? ink.textRight("BOATS ", boatsFont, Ink.LABEL, bx - 1, base) : bx;
-					float size = 10.5f;
-					while (size > 7f && levelsWidth(ink, size) > boatsX - 8 - levelsX)
-					{
-						size -= 0.5f;
-					}
-					final java.awt.Font sub = Ink.ui(size, false, 0.4f);
-					final java.awt.Font num = Ink.mono(size + 1, true);
-					int x = ink.text("SAILING ", sub, Ink.LABEL, levelsX, base);
-					x = ink.text(String.valueOf(model.levels.sailing), num, Ink.WHITE, x, base) + 5;
-					x = ink.text("CONSTR. ", sub, Ink.LABEL, x, base);
-					ink.text(String.valueOf(model.levels.construction), num, Ink.WHITE, x, base);
+					// One row: the levels from the left, the boats right-aligned; the boats take a line of their own when they do not fit.
+					final java.awt.Font label = labelFont();
+					final java.awt.Font number = numberFont();
+					final int base = Math.round(y(STATS_BASE));
+					final int boatsBase = boatsOnOwnLine(width) ? base + Math.round(OWN_LINE * f) : base;
+					int x = ink.text("SAILING ", label, Ink.LABEL, inset, base);
+					x = ink.text(String.valueOf(model.levels.sailing), number, Ink.WHITE, x, base) + Math.round(LEVELS_GAP * f);
+					x = ink.text("CONSTR. ", label, Ink.LABEL, x, base);
+					ink.text(String.valueOf(model.levels.construction), number, Ink.WHITE, x, base);
+					final int bx = ink.textRight(boatsText(), number, Ink.WHITE, width - inset, boatsBase);
+					ink.textRight("BOATS ", label, Ink.LABEL, bx, boatsBase);
 				}
-				g.setColor(Ink.RULE_DARK);
-				g.drawLine(0, Math.round(getHeight() / scale) - 1, width, Math.round(getHeight() / scale) - 1);
 			}
 			finally
 			{

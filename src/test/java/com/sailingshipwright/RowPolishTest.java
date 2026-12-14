@@ -175,9 +175,9 @@ public class RowPolishTest
 	}
 
 	@Test
-	public void p5ALevelRingIsTheLabelBlueAndItsLevelStaysAmber()
+	public void p5ALevelRingIsTheLineBlueAndItsLevelStaysAmber()
 	{
-		assertEquals(Ink.LABEL, BuildList.LEVEL_RING);
+		assertEquals(Ink.LINE_DIM, BuildList.LEVEL_RING);
 		final PanelModel m = model();
 		final PanelModel.BoatView v = skiff(m);
 		final Ink ink = ink();
@@ -245,6 +245,98 @@ public class RowPolishTest
 			}
 		}
 		assertTrue("names were checked", names > 50);
+	}
+
+	@Test
+	public void p7ARowToBuildNowShowsTheLevelItsTierNeedsInGreenBesideItsDot()
+	{
+		final PanelModel m = model();
+		final PanelModel.BoatView v = skiff(m);
+		assertTrue("the skiff has rows to build now", !v.road.now.isEmpty());
+		final Ink ink = ink();
+		BuildList.paint(ink, m, v, 0, ink.width);
+		final float lx = (31f + 3.5f) / 1.5f * ink.gutter();
+		for (Recommend.Row r : v.road.now)
+		{
+			final String level = String.valueOf(r.part.sailing);
+			assertEquals(level, BuildList.nowLevel(r, true));
+			final float[] t = ink.layout.tops.get(r.id());
+			final float mid = t[0] + BuildList.cell(ink) / 2f;
+			boolean seen = false;
+			for (int i = 0; i < ink.spoken.size(); i++)
+			{
+				if (ink.spoken.get(i).equals(level) && Math.abs(ink.baselines.get(i) - mid) < 6f && ink.starts.get(i) < lx)
+				{
+					assertEquals(r.name + ": green", Ink.GREEN, ink.inks.get(i));
+					final float end = ink.starts.get(i) + Ink.width(ink.g, ink.fonts.get(i), level);
+					assertEquals(r.name + ": 7.5 px from the dot", 7.5f, (lx - BuildList.DOT / 2f - end) * ZOOM, 0.5f);
+					seen = true;
+				}
+			}
+			assertTrue(r.name + ": its level is drawn", seen);
+		}
+	}
+
+	@Test
+	public void p9TheRowsToBuildNowCountUpwardByLevelInBothLists()
+	{
+		final PanelModel m = model();
+		int checked = 0;
+		for (PanelModel.BoatView v : m.boats)
+		{
+			for (boolean all : new boolean[]{false, true})
+			{
+				int last = 0;
+				for (Recommend.Row r : v.roadFor(all).now)
+				{
+					assertTrue(v.boat.name + ": " + r.name + " at " + r.part.sailing + " after " + last, r.part.sailing >= last);
+					last = r.part.sailing;
+					checked++;
+				}
+			}
+		}
+		assertTrue("rows were checked", checked > 3);
+	}
+
+	@Test
+	public void p8TheTitlesTwoHIsTheFamilyOrangeAndTheRestWhite()
+	{
+		for (int percent : new int[]{100, 175, 200})
+		{
+			final SailingShipwrightPanel panel = new SailingShipwrightPanel(() ->
+			{
+			}, new SailingShipwrightConfig()
+			{
+			}, (key, value) ->
+			{
+			}, key ->
+			{
+			});
+			panel.setModel(model());
+			panel.setTextSize(percent);
+			SailingShipwrightPanel.Header header = null;
+			for (java.awt.Component c : panel.getComponents())
+			{
+				if (c instanceof SailingShipwrightPanel.Header)
+				{
+					header = (SailingShipwrightPanel.Header) c;
+				}
+			}
+			assertTrue(header != null);
+			header.setSize(225, header.getPreferredSize().height);
+			header.setSize(225, header.getPreferredSize().height);
+			header.record = true;
+			final BufferedImage img = new BufferedImage(225, header.getHeight(), BufferedImage.TYPE_INT_ARGB);
+			final Graphics2D g = img.createGraphics();
+			header.paint(g);
+			g.dispose();
+			final Ink ink = header.lastInk;
+			final int at = ink.spoken.indexOf("2h");
+			assertTrue(percent + " %: \"2h\" is drawn on its own", at >= 0);
+			assertEquals(net.runelite.client.ui.ColorScheme.BRAND_ORANGE, ink.inks.get(at));
+			assertTrue(percent + " %: the rest follows in white", ink.spoken.get(at + 1).startsWith(" SAILING"));
+			assertEquals(Ink.WHITE, ink.inks.get(at + 1));
+		}
 	}
 
 	@Test

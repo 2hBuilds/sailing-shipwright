@@ -332,18 +332,43 @@ final class BoatDrawing
 	static int paint(Ink ink, PanelModel model, PanelModel.BoatView view, String selected, Consumer<String> select, int x0,
 		int top, int w)
 	{
-		final Boat boat = view.boat;
-		final boolean raft = boat.type == Boat.RAFT;
-		final Sheet s = raft ? RAFT : boat.type == Boat.SKIFF ? SKIFF : SLOOP;
+		return draw(ink, model, view, view.boat.type, selected, select, x0, top, w);
+	}
+
+	/** How much of its ink the blank drawing keeps (it is a backdrop, not something to read states from). */
+	private static final float BLANK_ALPHA = 0.58f;
+
+	/**
+	 * Draws a boat of {@code boatType} with nothing built and nothing lit, faint: the parts' outlines and labels only. It
+	 * has no states, no hotspot numbers (those come from the game's template for a boat you own), and no click, tip or
+	 * card. Returns the y under it.
+	 */
+	static int paintBlank(Ink ink, int boatType, int x0, int top, int w)
+	{
+		return draw(ink, null, null, boatType, "", null, x0, top, w);
+	}
+
+	/** The drawing itself; with no view it is the blank, faint one. */
+	private static int draw(Ink ink, PanelModel model, PanelModel.BoatView view, int boatType, String selected,
+		Consumer<String> select, int x0, int top, int w)
+	{
+		final boolean blank = view == null;
+		final Boat boat = blank ? null : view.boat;
+		final boolean raft = boatType == Boat.RAFT;
+		final Sheet s = raft ? RAFT : boatType == Boat.SKIFF ? SKIFF : SLOOP;
 		final float k = w / VIEW;
 		final Graphics2D g = ink.paint ? (Graphics2D) ink.g.create() : null;
 		if (g != null)
 		{
 			g.translate(x0, top);
 			g.scale(k, k);
+			if (blank)
+			{
+				g.setComposite(java.awt.AlphaComposite.SrcOver.derive(BLANK_ALPHA));
+			}
 		}
 		final Pen p = new Pen(g, ink, x0, top, k);
-		final Boat.Hotspot cargoSpot = boat.cargoHotspot();
+		final Boat.Hotspot cargoSpot = blank ? null : boat.cargoHotspot();
 		// View titles and the water line.
 		final Font title = Ink.ui(7.5f, false, 1f);
 		p.text("SIDE", title, Ink.LINE_DIM, 4, s.sideTitleY);
@@ -386,7 +411,7 @@ final class BoatDrawing
 		}
 
 		// Cargo hold in the hull, keel below it.
-		if (cargoSpot != null)
+		if (cargoSpot != null || blank)
 		{
 			hatch(p, s.cargoSide, cargoLook);
 		}
@@ -441,7 +466,7 @@ final class BoatDrawing
 		}
 		parts.add(new Object[]{new Rectangle2D.Float(s.helmSide[0] - 7, s.helmSide[1] - 7, 14, 16), Slot.HELM.letter});
 		parts.add(new Object[]{s.cargoSide, "E"});
-		for (Object[] c : parts)
+		for (Object[] c : blank ? Collections.<Object[]>emptyList() : parts)
 		{
 			final Upgrade u = find(view, (String) c[1]);
 			if (u != null)
@@ -452,7 +477,7 @@ final class BoatDrawing
 		}
 
 		// Hotspots.
-		for (Boat.Hotspot h : boat.hotspots)
+		for (Boat.Hotspot h : blank ? Collections.<Boat.Hotspot>emptyList() : boat.hotspots)
 		{
 			final double[] at = place(boat, h);
 			final float cx = (float) (s.spots[0] + (s.spots[1] - s.spots[0]) * at[0]);
@@ -465,11 +490,11 @@ final class BoatDrawing
 		}
 
 		// Leaders first (each starts under its callout), then the callouts.
-		final Arrangement a = arrange(p, view, selected, s, raft, boat.has(Slot.KEEL), cargoSpot != null);
+		final Arrangement a = arrange(p, view, selected, s, raft, blank ? !raft : boat.has(Slot.KEEL), blank || cargoSpot != null);
 		final String[] letters = {Slot.HULL.letter, Slot.SAILS.letter, Slot.KEEL.letter, Slot.HELM.letter, "E"};
 		for (int i = 0; i < letters.length; i++)
 		{
-			if (s.leaders[i] == null || (i == 4 && cargoSpot == null) || find(view, letters[i]) == null)
+			if (s.leaders[i] == null || (i == 4 && cargoSpot == null && !blank) || (!blank && find(view, letters[i]) == null))
 			{
 				continue;
 			}
@@ -893,6 +918,10 @@ final class BoatDrawing
 
 	static Upgrade find(PanelModel.BoatView view, String tag)
 	{
+		if (view == null)
+		{
+			return null;
+		}
 		for (Upgrade u : view.upgrades)
 		{
 			if (u.tag.equals(tag))

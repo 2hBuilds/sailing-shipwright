@@ -109,10 +109,10 @@ final class BuildList
 	 */
 	static final float PICTURE_NUDGE = 4f / 1.75f;
 	/**
-	 * A level row's hollow ring: the label blue (the user's pick "D" of seven, 2026-12-13, after first taking "E", the
-	 * line blue); the level beside it stays amber, so a locked row still reads as locked.
+	 * A level row's hollow ring: the line blue of the drawing (the user, 2026-12-13, after trying it, then the label blue:
+	 * "the dots we should make line blue"); the level beside it stays amber, so a locked row still reads as locked.
 	 */
-	static final Color LEVEL_RING = Ink.LABEL;
+	static final Color LEVEL_RING = Ink.LINE_DIM;
 	/** The gap from a level's last digit to its dot: 7.5 px at 175 %. */
 	private static final float LEVEL_GAP = 7.5f / 1.75f;
 
@@ -644,6 +644,16 @@ final class BuildList
 	private static final String MAST = "Mast & sails";
 	private static final String MAST_SHORT = "Sails";
 
+	/** The level beside a row's dot: the Sailing level the tier needs on a row to build now, else the row's own level. */
+	static String nowLevel(Recommend.Row r, boolean now)
+	{
+		if (!now)
+		{
+			return r.level;
+		}
+		return r.part == null || r.part.sailing <= 0 ? "" : String.valueOf(r.part.sailing);
+	}
+
 	/**
 	 * A part's name as the list writes it: "Sails › mahogany" for "Mast & sails › mahogany", which at 175 % ran to two
 	 * lines. The drawing's label and the game's own description keep "mast & sails".
@@ -1123,11 +1133,12 @@ final class BuildList
 				ink.g.setStroke(Ink.THIN);
 			}
 		}
-		if (!now)
-		{
-			final Font levelFont = Ink.ui(LEVEL, true, 0f);
-			ink.textAt(r.level, levelFont, Ink.AMBER, gut.levelRight - Ink.width(ink.g, levelFont, r.level), centred(ink, levelFont, r.level, mid));
-		}
+		// The level the tier needs, beside its dot: amber on a level row; green on a row you can build now (the user,
+		// 2026-12-13: "show the levels for the recommended upgrade ... like we do in the rest").
+		final String level = nowLevel(r, now);
+		final Font levelFont = Ink.ui(LEVEL, true, 0f);
+		ink.textAt(level, levelFont, now ? Ink.GREEN : Ink.AMBER, gut.levelRight - Ink.width(ink.g, levelFont, level),
+			centred(ink, levelFont, level, mid));
 		final float ph = Math.min(gut.picH, cell(ink) - 4f);
 		final float pw = gut.picW * ph / gut.picH;
 		picture(ink, model, r, gut.picture + PICTURE_NUDGE + (gut.picW - pw) / 2f, mid - ph / 2f, pw, ph, false);

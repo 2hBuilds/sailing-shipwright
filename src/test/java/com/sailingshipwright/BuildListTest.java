@@ -198,7 +198,7 @@ public class BuildListTest
 	}
 
 	@Test
-	public void t8TheNowRowsAreTheBoatsReadyRowsInItsOwnOrder()
+	public void t8TheNowRowsAreTheBoatsReadyRowsByTheLevelTheirTierNeeds()
 	{
 		final FakeGameData g = game;
 		final PanelModel m = model();
@@ -212,6 +212,8 @@ public class BuildListTest
 					ready.add(r);
 				}
 			}
+			// By the level their tier needs (the user, 2026-12-13, once the rows showed it); one level keeps the parts' order.
+			ready.sort((a, b) -> Integer.compare(a.part.sailing, b.part.sailing));
 			assertEquals(ready.toString(), v.road.now.toString());
 		}
 	}
@@ -603,7 +605,8 @@ public class BuildListTest
 		assertTrue("at level 1 nothing can be built now", v.road.now.isEmpty());
 		final BuildList.Layout layout = w.view().listLayout();
 		assertTrue(layout.lineTop >= 0);
-		assertTrue("the line is near the title: " + (layout.lineTop - layout.titleTop), layout.lineTop - layout.titleTop <= 30f + 40f / ShipwrightView.DEFAULT_ZOOM);
+		assertTrue("the line is near the title: " + (layout.lineTop - layout.titleTop), layout.lineTop - layout.titleTop <= 30f + 80f / ShipwrightView.DEFAULT_ZOOM);
+		// The title and the line each start on the panel's grid, so each may be pushed down by up to one 40 px square, whatever the header's height.
 	}
 
 	// ---- built rows folded

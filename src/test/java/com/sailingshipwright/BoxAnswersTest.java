@@ -203,9 +203,18 @@ public class BoxAnswersTest
 		assertTrue("the outline is amber", amberNear(paint(view), Math.round(60 * zoom), py, 2));
 
 		// Another click moves it: a part with a row to build opens that row and the outline goes.
-		final Recommend.Row next = skiff.road.now.get(0);
+		final Recommend.Row next = firstPartRow(skiff);
 		view.select("U:" + next.tag);
 		assertEquals(next.id(), view.openRowId());
+	}
+
+	/**
+	 * The first row to build now that belongs to a part (a facility the boat lacks has no part tag to select by); the rows
+	 * go by level, so it need not be the very first.
+	 */
+	private static Recommend.Row firstPartRow(PanelModel.BoatView v)
+	{
+		return v.road.now.stream().filter(r -> r.tag != null).findFirst().orElseThrow(AssertionError::new);
 	}
 
 	// ---- t28 a free spot
@@ -377,7 +386,7 @@ public class BoxAnswersTest
 		assertNull(view.openRowId());
 
 		// A stat's answer too.
-		view.select("U:" + skiff.road.now.get(0).tag);
+		view.select("U:" + firstPartRow(skiff).tag);
 		assertNotNull(view.openRowId());
 		for (Ink.Region r : regions(view))
 		{

@@ -150,6 +150,7 @@ public class SailingShipwrightPlugin extends Plugin
 		shownIcon = config.sidebarIcon();
 		navButton = navigationButton(shownIcon);
 		clientToolbar.addNavigation(navButton);
+		moveTextSizeOnce();
 		applyTextSize();
 		applyHideDrawings();
 		applyListAll();
@@ -568,6 +569,20 @@ public class SailingShipwrightPlugin extends Plugin
 	}
 
 	/** The "Text size" setting, handed to the panel on the Swing thread. */
+	/**
+	 * Sets the text size to 175 % once ({@link SailingShipwrightConfig#textSizeSetTo175}): RuneLite had saved the old
+	 * default, 150 %, for every player of an earlier version.
+	 */
+	private void moveTextSizeOnce()
+	{
+		if (config.textSizeSetTo175())
+		{
+			return;
+		}
+		configManager.setConfiguration(SailingShipwrightConfig.GROUP, SailingShipwrightConfig.TEXT_SIZE, 175);
+		configManager.setConfiguration(SailingShipwrightConfig.GROUP, SailingShipwrightConfig.TEXT_SIZE_SET, true);
+	}
+
 	private void applyTextSize()
 	{
 		final SailingShipwrightPanel p = panel;
