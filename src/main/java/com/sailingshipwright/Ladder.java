@@ -82,4 +82,11 @@ final class Ladder
 		return p.sailing > levels.sailing || p.construction <= levels.construction
 			? String.valueOf(p.sailing) : "C" + p.construction;
 	}
+
+	/** {@link #roadLevel} with the skill spelled out, for tips and sentences: "Sailing 72", "Construction 75". */
+	static String roadLevelWords(Part p, Levels levels)
+	{
+		final String l = roadLevel(p, levels);
+		return l.startsWith("C") ? "Construction " + l.substring(1) : "Sailing " + l;
+	}
 }

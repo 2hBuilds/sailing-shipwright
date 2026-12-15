@@ -123,8 +123,8 @@ final class FleetReader
 		}
 
 		final boolean aboard = onBoat && lastBoarded == i + 1;
-		final String location = aboard ? "aboard now"
-			: shipyard && lastBoarded == i + 1 ? "at the shipyard"
+		final String location = aboard ? "Aboard now"
+			: shipyard && lastBoarded == i + 1 ? "At the shipyard"
 			: place(game, port);
 		final String name = name(game, i, typeName);
 		return new Boat(i + 1, type, typeName, name, location, aboard, temporary, options, parts, hotspots, levelRequired);
@@ -146,7 +146,7 @@ final class FleetReader
 		}
 		if (port <= 0)
 		{
-			return "at sea";
+			return "At sea";
 		}
 		final List<Integer> rows = game.rowsByValue(SailingDock.ID, SailingDock.COL_DOCK_ID, 0, port);
 		if (rows == null || rows.isEmpty())

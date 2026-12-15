@@ -148,7 +148,7 @@ public class StatPathsTest
 		final List<Ink.Region> cells = new ArrayList<>();
 		for (Ink.Region r : view.regions())
 		{
-			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null)
+			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip != null && StatsBox.TIP_CLICK.equals(r.tip.hint) && r.card == null)
 			{
 				cells.add(r);
 			}
@@ -183,13 +183,15 @@ public class StatPathsTest
 	}
 
 	@Test
-	public void p6AStatHasNoHoverCard()
+	public void p6AStatHasNoHoverCardButATipSayingWhatItDoes()
 	{
-		// The user's word, 2026-12-05: the hover card on a stat goes, the click stays.
+		// The user's word, 2026-12-05: the hover card of future upgrades on a stat goes, the click stays. Then, 2026-12-15:
+		// a short tip on each stat saying what it does, and that a click shows what raises it.
 		final ShipwrightView view = view();
 		for (int i = 0; i < 9; i++)
 		{
-			assertNull(cell(view, i).tip);
+			assertNull(cell(view, i).card);
+			assertEquals(StatsBox.TIP_CLICK, cell(view, i).tip.hint);
 		}
 	}
 

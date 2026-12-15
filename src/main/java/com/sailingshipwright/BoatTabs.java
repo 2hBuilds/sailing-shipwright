@@ -115,7 +115,7 @@ final class BoatTabs
 	private static void narrowTab(Ink ink, PanelModel model, PanelModel.BoatView v, int index, int boats, int x, int y, int tw)
 	{
 		final Rectangle r = new Rectangle(x, y, tw, NARROW_H);
-		ink.fill(NARROW_FILL, r.x, r.y, r.width, r.height);
+		ink.fill(NARROW_FILL, r.x, r.y, r.width - 1, r.height);
 		ink.box(Ink.RULE, Ink.THIN, r.x, r.y, r.width - 1, r.height - 1);
 		ink.rowHighlight(r);
 		if (boats == 2)
@@ -138,7 +138,7 @@ final class BoatTabs
 	private static void wide(Ink ink, PanelModel model, PanelModel.BoatView v, int index, boolean hidden, int x, int top, int tw)
 	{
 		final Rectangle r = new Rectangle(x, top, tw, WIDE);
-		ink.fill(TAB_FILL, x, top, tw, JOIN);
+		ink.fill(TAB_FILL, x, top, tw - 1, JOIN);
 		if (ink.paint)
 		{
 			ink.g.setColor(Ink.LINE);

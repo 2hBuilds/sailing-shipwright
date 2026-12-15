@@ -187,14 +187,14 @@ final class Gather
 	}
 
 	/**
-	 * What to do next, in one plain line: "ready - go build", or "At the bank: un-note 5 lead bar, take 180 mithril
+	 * What to do next, in one plain line: "ready to build", or "At the bank: un-note 5 lead bar, take 180 mithril
 	 * nails + 20 swamp tar.", then what is owned nowhere ("Still to get: 10 mahogany hull parts.").
 	 */
 	String errand()
 	{
 		if (ready())
 		{
-			return "ready - go build";
+			return "ready to build";
 		}
 		final List<String> unnote = new ArrayList<>();
 		final List<String> take = new ArrayList<>();
@@ -235,7 +235,7 @@ final class Gather
 		}
 		if (slotsShort() > 0)
 		{
-			sb.append(" Free ").append(slotsShort()).append(slotsShort() == 1 ? " more slot." : " more slots.");
+			sb.append(" Free up ").append(slotsShort()).append(slotsShort() == 1 ? " slot." : " slots.");
 		}
 		return sb.toString();
 	}

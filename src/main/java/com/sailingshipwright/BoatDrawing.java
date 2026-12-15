@@ -665,15 +665,16 @@ final class BoatDrawing
 				return new HoverCard.Content("Upgrade available", null, "", Collections.emptyList(),
 					part + ": " + (built == null ? "build " + u.target.tier() : built + " → " + u.target.tier()), click);
 			case TOP:
-				return new HoverCard.Content("Top tier built", null, "", Collections.emptyList(), part + ": " + built + ".", "");
+				return new HoverCard.Content("Top tier built", null, "", Collections.emptyList(), part + ": " + built + ".",
+					"Click to see it in the list.");
 			default:
 				if (built == null)
 				{
 					return new HoverCard.Content("Needs a level", null, "", Collections.emptyList(),
-						part + ": " + ahead.tier() + " at " + Ladder.roadLevel(ahead, levels) + ".", "");
+						part + ": " + ahead.tier() + " at " + Ladder.roadLevelWords(ahead, levels) + ".", "");
 				}
 				return new HoverCard.Content("Best for your level", null, "", Collections.emptyList(),
-					part + ": " + built + ". Next: " + ahead.tier() + " at " + Ladder.roadLevel(ahead, levels) + ".", click);
+					part + ": " + built + ". Next: " + ahead.tier() + " at " + Ladder.roadLevelWords(ahead, levels) + ".", click);
 		}
 	}
 
@@ -876,7 +877,7 @@ final class BoatDrawing
 	}
 
 	/**
-	 * The one legend line under the drawings: what the two colours of the callouts mean, and "tap a part or a spot" at the
+	 * The one legend line under the drawings: what the two colours of the callouts mean, and "click a part or a spot" at the
 	 * right when it fits. Returns the y under it.
 	 */
 	static int legend(Ink ink, int x, int top, int w)
@@ -901,7 +902,7 @@ final class BoatDrawing
 		at = ink.text("best for your level", f, Ink.MUTED, at + 9, base);
 		// The hint at the right when it fits whole at 9 px or more; the shorter one, or none, when it does not.
 		final int max = x + w - at - 6;
-		for (String tap : new String[]{"tap a part or a spot", "tap a part"})
+		for (String tap : new String[]{"click a part or a spot", "click a part"})
 		{
 			final Font sized = ink.shrinkTo(tap, f, max, Ink.SMALL_FLOOR);
 			if (ink.textWidth(sized, tap) <= max)
@@ -913,7 +914,7 @@ final class BoatDrawing
 		return top + 10;
 	}
 
-	/** The dim blue of "tap a part or a spot". */
+	/** The dim blue of "click a part or a spot". */
 	private static final Color DIM = new Color(110, 145, 185);
 
 	static Upgrade find(PanelModel.BoatView view, String tag)

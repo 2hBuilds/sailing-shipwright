@@ -258,7 +258,7 @@ public class GameFlowTest
 		assertEquals("Salty Sea Dog", m.boats.get(0).boat.name);
 		assertEquals("Swift Tern", m.boats.get(1).boat.name);
 		assertEquals("Driftwood", m.boats.get(2).boat.name);
-		assertEquals("aboard now", m.boats.get(0).boat.location);
+		assertEquals("Aboard now", m.boats.get(0).boat.location);
 		assertEquals("The Pandemonium", m.boats.get(1).boat.location);
 		assertEquals(0, m.defaultIndex);
 		// What can be built now: the road's "n ready", which the tabs count too (a wanted facility a free spot takes counts).

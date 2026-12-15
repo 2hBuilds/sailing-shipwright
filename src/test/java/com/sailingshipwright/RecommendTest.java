@@ -224,12 +224,12 @@ public class RecommendTest
 	public void r8WhatMustBeHadFirstIsReadFromTheGame()
 	{
 		final List<Recommend.Row> rows = rowsOf(boat(model(new Levels(80, 80)), Boat.SKIFF));
-		assertEquals("Needs: Gwenith Glide, Shark rank", row(rows, "Crystal extractor").needs);
+		assertEquals("Needs a Gwenith Glide reward (Shark rank).", row(rows, "Crystal extractor").needs);
 		// The sloop's brazier needs its schematic; a plain part needs nothing first.
 		final List<Recommend.Row> sloop = rowsOf(boat(model(new Levels(80, 80)), Boat.SLOOP));
 		final Recommend.Row brazier = row(sloop, "BRAZIER");
 		assertNotNull(words(sloop).toString(), brazier);
-		assertEquals("Needs: its schematic", brazier.needs);
+		assertEquals("Needs the schematic.", brazier.needs);
 		assertEquals("", row(sloop, "HULL > ").needs);
 	}
 

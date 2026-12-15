@@ -109,7 +109,7 @@ public class GatherTest
 		final Gather g = gather(HULL, 1, h);
 		assertTrue(g.ready());
 		assertEquals(4, g.carriedCount());
-		assertEquals("ready - go build", g.errand());
+		assertEquals("ready to build", g.errand());
 	}
 
 	@Test
@@ -118,7 +118,7 @@ public class GatherTest
 		final Holdings h = holdings(new int[0], new int[0], new int[]{FakeGameData.CAMPHOR_HULL_PARTS}, new int[]{10}, 2);
 		final Gather g = gather(Collections.singletonList(new Part.Need(FakeGameData.CAMPHOR_HULL_PARTS, 10)), 1, h);
 		assertEquals(8, g.slotsShort());
-		assertEquals("At the bank: take 10 camphor hull parts. Free 8 more slots.", g.errand());
+		assertEquals("At the bank: take 10 camphor hull parts. Free up 8 slots.", g.errand());
 	}
 
 	@Test

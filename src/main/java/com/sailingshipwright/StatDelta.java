@@ -23,7 +23,7 @@ final class StatDelta
 		final String chip;
 		/** Plain words for a change with no number ("opens crystal-flecked waters"); "" for a number row. */
 		final String words;
-		/** The short form for a one-line row: "speed 2.0→2.5", "storm-proof". */
+		/** The short form for a one-line row: "speed 2.0→2.5", "storms Full". */
 		final String brief;
 		/** true when the change costs you (a higher recovery fee): drawn as a cost, not in the effect's amber. */
 		final boolean worse;
@@ -58,8 +58,8 @@ final class StatDelta
 		}
 	}
 
-	private static final String[] STORM = {"none", "Partial", "Full"};
-	private static final String[] RAPIDS = {"none", "Gentle", "Strong", "Powerful", "Deadly"};
+	private static final String[] STORM = {"None", "Partial", "Full"};
+	private static final String[] RAPIDS = {"None", "Gentle", "Strong", "Powerful", "Deadly"};
 	/** The crystallised helm's share of damage taken (OSRS Wiki, Helm; boats-and-parts.md 3.2). */
 	private static final String[] CRYSTAL_HELM = {"100%", "66%", "33%"};
 
@@ -79,11 +79,14 @@ final class StatDelta
 		return String.format(Locale.ROOT, "%.1f", bonus / 128.0 + 0.5);
 	}
 
-	/** Armour as the flat amount every hit loses: 400 -> "-4"; none -> "none". */
+	/**
+	 * Armour as the wiki's "flat armour", the damage every hit loses: 400 -> "4"; none -> "None". Positive, so more armour
+	 * reads as a bigger number like every other stat (the user, 2026-12-15: "Why is armour negative").
+	 */
 	static String armour(int armour)
 	{
 		final int flat = armour / 100;
-		return flat == 0 ? "none" : "-" + flat;
+		return flat == 0 ? "None" : String.valueOf(flat);
 	}
 
 	static String storm(int level)
@@ -106,7 +109,7 @@ final class StatDelta
 		return Math.max(0, Math.min(n - 1, i));
 	}
 
-	/** A rise as a percentage, "x2" when it doubles: 2.0 -> 2.5 "+25%", 1.5 -> 2.5 "+67%". */
+	/** A rise as a percentage, "×2" when it doubles: 2.0 -> 2.5 "+25%", 1.5 -> 2.5 "+67%". */
 	static String ratioChip(double before, double after)
 	{
 		if (before <= 0)
@@ -115,7 +118,7 @@ final class StatDelta
 		}
 		if (Math.abs(after - 2 * before) < 1e-9)
 		{
-			return "x2";
+			return "×2";
 		}
 		final long pct = Math.round((after - before) / before * 100);
 		return (pct >= 0 ? "+" : "") + pct + "%";
@@ -198,20 +201,20 @@ final class StatDelta
 			{
 				final String chip = ratioChip(x / 128.0 + 0.5, y / 128.0 + 0.5);
 				return new Change(kind, "ACCELERATION", acceleration(x), acceleration(y), chip, "",
-					"acceleration " + (chip.equals("x2") ? "×2" : acceleration(x) + "→" + acceleration(y)));
+					"acceleration " + (chip.equals("×2") ? "×2" : acceleration(x) + "→" + acceleration(y)));
 			}
 			case BOOST:
 				return new Change(kind, "WIND BOOST", String.valueOf(x), String.valueOf(y), signed(y - x) + "t", "",
 					"wind " + signed(y - x) + "t");
 			case ARMOUR:
-				return new Change(kind, "ARMOUR / HIT", armour(x), armour(y), signed(y / 100 - x / 100), "",
-					"each hit " + armour(x) + "→" + armour(y));
+				return new Change(kind, "ARMOUR", armour(x), armour(y), signed(y / 100 - x / 100), "",
+					"armour " + armour(x) + "→" + armour(y));
 			case CARGO:
 				return new Change(kind, "CARGO SLOTS", String.valueOf(x), String.valueOf(y), signed(y - x), "",
 					x + " → " + y + " cargo slots (" + signed(y - x) + ")");
 			case STORM:
 				return new Change(kind, "STORMS", storm(x), storm(y), "", "",
-					y >= 2 ? "storm-proof" : "storms " + storm(y));
+					"storms " + storm(y));
 			case RAPIDS:
 				return new Change(kind, "RAPIDS", rapids(x), rapids(y), "", "", "rapids " + rapids(x) + " → " + rapids(y));
 			case CRYSTAL_HELM:
@@ -228,7 +231,7 @@ final class StatDelta
 				return new Change(kind, "WIND MOTES", String.valueOf(x), String.valueOf(y), signed(y - x), "",
 					"stores " + y + " wind motes");
 			case AMMO_SAVE:
-				return new Change(kind, "RECOVERED", x + "%", y + "%", signed(y - x) + "%", "",
+				return new Change(kind, "AMMO SAVED", x + "%", y + "%", signed(y - x) + "%", "",
 					y + "% of fired cannonballs come back");
 			case AUTO_REPAIR:
 				return words(kind, "crew repair the boat with repair kits from the cargo hold");

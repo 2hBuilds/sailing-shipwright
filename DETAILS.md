@@ -10,7 +10,7 @@ rebalance shows up without an update.
 
 The panel is one page with one scroll bar: the boats on top, the two drawings, the boat's numbers, and under them a
 list of what to build next, from the boat as you bought it to level 99. Text is 175% by default and goes from 75% to
-200%; from 100% up nothing is cut, and past 175% the panel rearranges itself (the numbers in two columns, long names
+200%; from 100% up nothing is cut, and past 175% the panel rearranges itself (the numbers in one column, long names
 on two lines) rather than cut anything. Every row of the build list is one square of the panel's grid, and at 175% a
 row's short line is always one line.
 
@@ -47,10 +47,12 @@ tier, the list scrolls to its built row and outlines it. Click a free hotspot an
 
 ## The numbers
 
-A box of nine stats in three columns: hitpoints, base speed, speed cap, acceleration, wind boost (ticks), armour
-(how much every hit is reduced), cargo slots, rapids and storm resistance. Under them, the four waters (fetid,
+A box of nine stats in two columns (one at the biggest text sizes), each a name at the left and its value at the right:
+hitpoints, base speed, speed cap, acceleration, wind boost (ticks), armour (how much damage every hit loses: armour 4 takes 4 off each hit and
+blocks hits of 4 or less), cargo slots, rapids and storm resistance. Under them, the four waters (fetid,
 crystal-flecked, tangled kelp, icy seas) with a tick or a cross. These are the boat as it is now. For the boat you
-are on, the game's own side-panel figures are used.
+are on, the game's own side-panel figures are used. Rest the mouse on a stat and a tip says what it does; on the
+waters, what each one needs.
 
 A green arrow after a stat's name means something you can build now would raise it. Click a stat and the build list
 shows what raises it: for each part, the best tier you can build that raises it, then the first tier a level away

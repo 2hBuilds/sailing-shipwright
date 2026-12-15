@@ -194,11 +194,6 @@ final class Ink
 	float zoom = ShipwrightView.DEFAULT_ZOOM;
 	/** The view's top inside the panel, in real pixels: the build list lays its rows on the panel's grid from it. */
 	float gridTop;
-	/**
-	 * The view's exact width in layout units ({@link #width} is it rounded): an opened row's frame keeps the same gap
-	 * on its right as on its left from it. 0 when not known (a bare ink in a test), and {@link #width} stands in.
-	 */
-	float exactWidth;
 	/** The panel's big grid square, in real pixels: the panel draws a heavier line every this many pixels. */
 	static final int GRID_SQUARE = 40;
 
@@ -477,17 +472,6 @@ final class Ink
 		}
 	}
 
-	void line(Color c, Stroke s, int x1, int y1, int x2, int y2)
-	{
-		if (paint)
-		{
-			g.setColor(c);
-			g.setStroke(s);
-			g.drawLine(x1, y1, x2, y2);
-			g.setStroke(THIN);
-		}
-	}
-
 	/** A filled chip of height {@code h} centred on the line of {@code baseline}; drawn at {@code x}; returns its width. */
 	int chip(String s, Font f, Color ground, Color ink, int x, int baseline, int padX, int h)
 	{
@@ -594,7 +578,6 @@ final class Ink
 		final Ink m = new Ink(g, width, false, null, heights);
 		m.zoom = zoom;
 		m.gridTop = gridTop;
-		m.exactWidth = exactWidth;
 		m.gatherKey = gatherKey;
 		m.gatherClick = gatherClick;
 		m.openRow = openRow;

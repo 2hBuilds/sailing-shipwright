@@ -9,6 +9,7 @@ import javax.swing.JScrollPane;
 import javax.swing.ScrollPaneConstants;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -352,5 +353,195 @@ public class RowPolishTest
 			assertEquals(all ? Ink.LABEL : Ink.WHITE, ink.inks.get(ink.spoken.indexOf(BuildList.SUGGESTED)));
 			assertEquals(all ? Ink.WHITE : Ink.LABEL, ink.inks.get(ink.spoken.indexOf(BuildList.ALL)));
 		}
+	}
+
+	/**
+	 * The user, 2026-12-14: the drawing's and the stats' boxes had more room on their right than the gold frame ("can
+	 * you make all bounding boxes be the same as the gold one?"). On a real paint at 100, 175 and 200 %, each box's
+	 * two gaps to the view's edges are the same, and all three boxes share their sides.
+	 */
+	@Test
+	public void p10EveryBoxHasTheGoldFramesEqualGapsAndTheSameSides()
+	{
+		for (final int size : new int[]{100, 175, 200})
+		{
+			final PanelModel m = model();
+			final SailingShipwrightPanel panel = new SailingShipwrightPanel(() ->
+			{
+			}, new SailingShipwrightConfig()
+			{
+				@Override
+				public int textSize()
+				{
+					return size;
+				}
+			}, (key, value) ->
+			{
+			}, key ->
+			{
+			});
+			final JScrollPane scroll = new JScrollPane(panel, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+				ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+			scroll.setBorder(null);
+			scroll.getVerticalScrollBar().setPreferredSize(new java.awt.Dimension(0, 0));
+			panel.setModel(m);
+			panel.view().selectBoat(m.boats.indexOf(skiff(m)));
+			panel.view().select("U:" + skiff(m).road.levels.get(0).tag);
+			BufferedImage img = null;
+			for (int i = 0; i < 3; i++)
+			{
+				scroll.setSize(237, 300);
+				scroll.doLayout();
+				scroll.getViewport().doLayout();
+				panel.doLayout();
+				panel.view().getPreferredSize();
+				img = new BufferedImage(panel.getWidth(), panel.getHeight(), BufferedImage.TYPE_INT_ARGB);
+				final Graphics2D g = img.createGraphics();
+				panel.paint(g);
+				g.dispose();
+			}
+			final ShipwrightView view = panel.view();
+			final int[] sheet = sides(img, view, Ink.LINE);
+			final int[] stats = sides(img, view, Ink.RULE);
+			final int[] gold = sides(img, view, Ink.AMBER);
+			final int left = view.getX();
+			final int right = view.getX() + view.getWidth() - 1;
+			for (int[] box : new int[][]{sheet, stats, gold})
+			{
+				assertEquals(size + " %: gaps " + (box[0] - left) + " and " + (right - box[1]),
+					box[0] - left, right - box[1], 1.0);
+			}
+			assertEquals(size + " %: the drawing and the gold frame share a left side", sheet[0], gold[0], 1.0);
+			assertEquals(size + " %: the stats and the gold frame share a left side", stats[0], gold[0], 1.0);
+			assertEquals(size + " %: the drawing and the gold frame share a right side", sheet[1], gold[1], 1.0);
+			assertEquals(size + " %: the stats and the gold frame share a right side", stats[1], gold[1], 1.0);
+		}
+	}
+
+	/**
+	 * The user, 2026-12-15: armour reads as a positive number (the wiki's flat armour), and every stat has a tip saying
+	 * what it does, ending "Click to see what raises it.".
+	 */
+	@Test
+	public void p11ArmourIsPositiveAndEveryStatHasATip()
+	{
+		assertEquals("4", StatDelta.armour(400));
+		assertEquals("None", StatDelta.armour(0));
+		final PanelModel m = model();
+		for (PanelModel.BoatView v : m.boats)
+		{
+			final Ink ink = ink();
+			StatsBox.paint(ink, m, v, 0, ink.width);
+			int tips = 0;
+			for (Ink.Region r : ink.regions)
+			{
+				if (r.tip != null && StatsBox.TIP_CLICK.equals(r.tip.hint) && r.click != null)
+				{
+					assertTrue(v.boat.name + ": " + r.tip.title + " says what it does", !r.tip.description.isEmpty());
+					assertTrue(r.tip.title, !r.tip.title.contains("-"));
+					tips++;
+				}
+			}
+			assertEquals(v.boat.name + ": a tip on each of the nine stats", 9, tips);
+			final StatsBox.Cell armour = StatsBox.cell(v, Stats.Kind.ARMOUR);
+			if (!armour.value.equals("None"))
+			{
+				assertTrue(StatsBox.tip(armour, v.boat.type == Boat.RAFT).description.startsWith("Every hit on the boat does " + armour.value + " less damage."));
+			}
+		}
+	}
+
+	/**
+	 * The user, 2026-12-15: the "N built / N upgrades available" line moves up under the switch when that lets the first
+	 * row start a square higher ("not have that awkward gap"), at height "B". At every place the list can fall on the
+	 * panel's grid: the first row still starts on a grid line, the line's click area stays clear of the switch, and for
+	 * some places the line does move up.
+	 */
+	@Test
+	public void p12TheBuiltLineTucksUnderTheSwitchSoTheFirstRowStartsASquareHigher()
+	{
+		final PanelModel m = model();
+		for (PanelModel.BoatView v : m.boats)
+		{
+			int highest = Integer.MIN_VALUE;
+			final java.util.List<Integer> ys = new ArrayList<>();
+			for (int offset = 0; offset < Ink.GRID_SQUARE; offset++)
+			{
+				final Ink ink = ink();
+				ink.gridTop = offset;
+				BuildList.paint(ink, m, v, 0, ink.width);
+				final BuildList.Layout l = ink.layout;
+				if (l.builtLine == null || l.nowTop < 0)
+				{
+					continue;
+				}
+				final float abs = offset + l.nowTop * ZOOM;
+				final float off = abs % Ink.GRID_SQUARE;
+				assertTrue(v.boat.name + " at " + offset + ": the first row on a grid line (" + off + ")",
+					off < 0.6f || off > Ink.GRID_SQUARE - 0.6f);
+				for (Ink.Region r : ink.regions)
+				{
+					if (r.tip != null && (BuildList.TIP_SUGGESTED.equals(r.tip.title) || BuildList.TIP_ALL.equals(r.tip.title)))
+					{
+						assertFalse(v.boat.name + " at " + offset + ": the built line's click area is clear of the switch",
+							r.bounds.intersects(l.builtLine));
+					}
+				}
+				highest = Math.max(highest, l.builtLine.y);
+				ys.add(l.builtLine.y);
+			}
+			if (!ys.isEmpty())
+			{
+				final int top = highest;
+				assertTrue(v.boat.name + ": the line moves up for some places", ys.stream().anyMatch(y -> y < top));
+			}
+		}
+	}
+
+	/**
+	 * A box's left and right sides in {@code img}: in the view's outer 12 pixels on each side, the column with the
+	 * longest unbroken run of pixels close to {@code c} (a vertical line of the box).
+	 */
+	private static int[] sides(BufferedImage img, ShipwrightView view, java.awt.Color c)
+	{
+		final int x0 = view.getX();
+		final int x1 = view.getX() + view.getWidth() - 1;
+		final int[] out = {-1, -1};
+		int bestL = 0;
+		int bestR = 0;
+		for (int x = x0 - 2; x <= x1 + 2; x++)
+		{
+			if (x > x0 + 12 && x < x1 - 12)
+			{
+				continue;
+			}
+			int run = 0;
+			int best = 0;
+			for (int y = view.getY(); y < Math.min(img.getHeight(), view.getY() + view.getHeight()); y++)
+			{
+				run = near(img.getRGB(x, y), c) ? run + 1 : 0;
+				best = Math.max(best, run);
+			}
+			if (x <= x0 + 12 && best > bestL)
+			{
+				bestL = best;
+				out[0] = x;
+			}
+			if (x >= x1 - 12 && best > bestR)
+			{
+				bestR = best;
+				out[1] = x;
+			}
+		}
+		assertTrue("a box in " + c + " was found: " + bestL + ", " + bestR, bestL > 20 && bestR > 20);
+		return out;
+	}
+
+	private static boolean near(int argb, java.awt.Color c)
+	{
+		final int r = (argb >> 16) & 0xff;
+		final int g = (argb >> 8) & 0xff;
+		final int b = argb & 0xff;
+		return Math.abs(r - c.getRed()) + Math.abs(g - c.getGreen()) + Math.abs(b - c.getBlue()) < 60;
 	}
 }

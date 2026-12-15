@@ -94,7 +94,8 @@ public class PanelFrameTest
 		panel.view().getPreferredSize();
 		for (Ink.Region r : panel.view().regions())
 		{
-			if (r.bounds.height == StatsBox.ROW && r.bounds.x == 0 && r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null)
+			if (r.bounds.height == StatsBox.ROW && r.bounds.x == StatsBox.PAD && r.click != null && r.wiki.isEmpty() && r.tip != null
+				&& StatsBox.TIP_CLICK.equals(r.tip.hint) && r.card == null)
 			{
 				return r.bounds.width;
 			}
@@ -126,17 +127,24 @@ public class PanelFrameTest
 		final int width = panel.view().getWidth();
 		panel.setTextSize(200);
 		final int at200 = cellWidth(panel);
-		// The stats box is in two columns at 200 %: a column is half the page's width in layout units (the page is
-		// width / 2.0 units wide when the zoom is 2.0).
-		assertEquals("a zoom of 2.0 at 200 %", (Math.round(width / 2f) - 2) / 2, at200);
+		// The stats ledger at 200 %: one column or two, each its share of the page's width in layout units (the page is
+		// about width / 2.0 units wide when the zoom is 2.0).
+		assertTrue("a zoom of 2.0 at 200 %: " + at200, at200 == column(width, 2f, 1) || at200 == column(width, 2f, 2));
 		panel.setTextSize(250);
 		assertEquals("250 % is held at 200 %", at200, cellWidth(panel));
 		panel.setTextSize(1000);
 		assertEquals(at200, cellWidth(panel));
 		panel.setTextSize(150);
-		assertEquals("and back to 150 % is 150 %", (Math.round(width / 1.5f) - 2) / 3, cellWidth(panel));
+		assertEquals("and back to 150 % is 150 %", column(width, 1.5f, 2), cellWidth(panel));
 		panel.setTextSize(50);
-		assertEquals("the smallest is 75 %", (Math.round(width / 0.75f) - 2) / 3, cellWidth(panel));
+		assertEquals("the smallest is 75 %", column(width, 0.75f, 2), cellWidth(panel));
+	}
+
+	/** A stats line's width in layout units: the page's width at {@code zoom}, {@code cols} columns to the ledger. */
+	private static int column(int width, float zoom, int cols)
+	{
+		final int page = Math.max(1, Math.round(width / zoom - 1f));
+		return Math.round((page - 1f - 2f * StatsBox.PAD) / cols);
 	}
 
 	/** The header's own texts at every text size: whole, inside the panel and clear of the support pair and of each other. */
@@ -482,7 +490,7 @@ public class PanelFrameTest
 			final float zoom = percent / 100f;
 			for (int px : new int[]{213, 225})
 			{
-				final int units = Math.round(px / zoom);
+				final int units = Math.round(px / zoom - 1f);
 				for (PanelModel.BoatView view : m.boats)
 				{
 					final Ink ink = measuring(px, zoom);
@@ -498,10 +506,11 @@ public class PanelFrameTest
 					final String what = percent + " %, " + px + " px, " + view.boat.name;
 					assertEquals(what, 9, cells.size());
 					final long columns = cells.stream().map(r -> r.x).distinct().count();
-					assertTrue(what + ": three columns up to 150 %, two or three after: " + columns, columns == 3 || (columns == 2 && percent > 150));
-					if (percent <= 150)
+					assertTrue(what + ": two columns up to 175 % (the user's pick C), one or two after: " + columns,
+						columns == 2 || (columns == 1 && percent > 175));
+					if (percent <= 175)
 					{
-						assertEquals(what, 3, columns);
+						assertEquals(what, 2, columns);
 					}
 					for (int i = 0; i < cells.size(); i++)
 					{
@@ -539,7 +548,8 @@ public class PanelFrameTest
 		int statsTop = Integer.MAX_VALUE;
 		for (Ink.Region r : panel.view().regions())
 		{
-			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip == null)
+			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip != null
+				&& StatsBox.TIP_CLICK.equals(r.tip.hint))
 			{
 				statsTop = Math.min(statsTop, r.bounds.y);
 			}
@@ -687,7 +697,7 @@ public class PanelFrameTest
 	private static BufferedImage paintBox(PanelModel m, PanelModel.BoatView view, List<Ink.Region> regions)
 	{
 		final float scale = 3f;
-		final BufferedImage img = new BufferedImage(Math.round(150 * scale), Math.round(80 * scale), BufferedImage.TYPE_INT_ARGB);
+		final BufferedImage img = new BufferedImage(Math.round(150 * scale), Math.round(110 * scale), BufferedImage.TYPE_INT_ARGB);
 		final Graphics2D g = img.createGraphics();
 		g.scale(scale, scale);
 		final Ink ink = new Ink(g, 150, true, null);
@@ -718,8 +728,8 @@ public class PanelFrameTest
 			}
 			assertEquals(9, cells.size());
 			cells.sort((a, b) -> a.bounds.y != b.bounds.y ? Integer.compare(a.bounds.y, b.bounds.y) : Integer.compare(a.bounds.x, b.bounds.x));
-			assertEquals("three columns", 3, cells.stream().map(r -> r.bounds.x).distinct().count());
-			assertEquals("three rows", 3, cells.stream().map(r -> r.bounds.y).distinct().count());
+			assertEquals("two columns", 2, cells.stream().map(r -> r.bounds.x).distinct().count());
+			assertEquals("five lines", 5, cells.stream().map(r -> r.bounds.y).distinct().count());
 
 			final List<StatsBox.Cell> expected = StatsBox.cells(view);
 			assertEquals(9, expected.size());
@@ -751,7 +761,7 @@ public class PanelFrameTest
 	{
 		final PanelModel m = model(3);
 		final PanelModel.BoatView base = m.boats.get(0);
-		final Rectangle waters = new Rectangle(0, 2 + 3 * StatsBox.ROW + 1, 150, 11);
+		final Rectangle waters = new Rectangle(0, StatsBox.PAD + 5 * StatsBox.ROW + 1, 150, 12);
 		final Stats.Kind[] kinds = {Stats.Kind.FETID, Stats.Kind.CRYSTAL_FLECKED, Stats.Kind.TANGLED_KELP, Stats.Kind.ICY_SEAS};
 		Stats none = base.totals;
 		Stats all = base.totals;
@@ -811,7 +821,7 @@ public class PanelFrameTest
 						case MAX:
 							assertEquals(Ink.BEST, colour);
 							assertEquals("Best for your level", tip.title);
-							assertTrue(tip.description, tip.description.endsWith(" at " + Ladder.roadLevel(u.next, levels) + "."));
+							assertTrue(tip.description, tip.description.endsWith(" at " + Ladder.roadLevelWords(u.next, levels) + "."));
 							max = true;
 							break;
 						default:
@@ -823,14 +833,14 @@ public class PanelFrameTest
 		}
 		assertTrue(ready && locked && max);
 
-		// Construction the one short: "C" and its level.
+		// Construction the one short: the tip spells it out, "Construction" and its level.
 		final Levels short1 = new Levels(99, 1);
 		boolean sawC = false;
 		for (PanelModel.BoatView view : model(3, short1).boats)
 		{
 			for (Upgrade u : view.upgrades)
 			{
-				sawC |= BoatDrawing.tip(u, "HULL", short1).description.matches(".* at C\\d+\\.");
+				sawC |= BoatDrawing.tip(u, "HULL", short1).description.matches(".* at Construction \\d+\\.");
 			}
 		}
 		assertTrue("with Construction 1 a tier is held back by Construction", sawC);

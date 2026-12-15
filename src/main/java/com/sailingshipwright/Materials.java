@@ -107,16 +107,18 @@ final class Materials
 			holdings.inventory(itemId));
 	}
 
-	/** The summary under a materials table: "get 150 more adamantite nails, then build" / "all in bank - ready to build". */
+	/** The summary under a materials table: "get adamantite nails ×150, then build" / "all carried - ready to build". */
 	String verdict(List<Line> lines, boolean schematic)
 	{
 		final List<String> missing = new ArrayList<>();
 		boolean usesInventory = false;
+		boolean carried = true;
 		for (Line l : lines)
 		{
+			carried &= l.inventory >= l.need;
 			if (l.shortBy() > 0)
 			{
-				missing.add("get " + String.format("%,d", l.shortBy()) + " more " + l.name.toLowerCase(java.util.Locale.ROOT));
+				missing.add("get " + l.name.toLowerCase(java.util.Locale.ROOT) + " ×" + String.format("%,d", l.shortBy()));
 			}
 			else if (l.bank < l.need)
 			{
@@ -125,8 +127,10 @@ final class Materials
 		}
 		if (missing.isEmpty())
 		{
-			final String where = !holdings.bankSeen ? "all carried" : usesInventory ? "all in bank + inv" : "all in bank";
-			return where + (schematic ? " - needs the schematic" : " - ready to build");
+			// "ready to build" only when everything is carried: what is in the bank still has to be taken out.
+			final boolean allCarried = carried || !holdings.bankSeen;
+			final String where = allCarried ? "all carried" : usesInventory ? "all in your bank and inventory" : "all in your bank";
+			return schematic ? where + " - needs the schematic" : allCarried ? where + " - ready to build" : where;
 		}
 		String text = missing.get(0);
 		if (missing.size() == 2)

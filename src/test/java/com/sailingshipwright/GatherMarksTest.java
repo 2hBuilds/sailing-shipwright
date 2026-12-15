@@ -165,7 +165,7 @@ public class GatherMarksTest
 		assertEquals("x4", lines.get(2).text);
 		assertEquals("in bank", lines.get(2).note);
 		// 2 ropes and 4 hull parts need 6 free slots; 1 is free.
-		assertEquals("Free 5 slots", lines.get(3).text);
+		assertEquals("Free up 5 slots", lines.get(3).text);
 		assertEquals(-1, lines.get(3).itemId);
 	}
 
@@ -307,9 +307,9 @@ public class GatherMarksTest
 	{
 		// Changed 2026-12-04 at the user's request: "x6, un-note 5" left the sixth unexplained.
 		assertEquals("all of it noted", "un-note 5 at a bank", GatherBoxOverlay.where(row(5, 0, 5, 0)));
-		assertEquals("six needed, five noted, the sixth in the bank", "un-note 5 + 1 in bank", GatherBoxOverlay.where(row(6, 0, 5, 3)));
+		assertEquals("six needed, five noted, the sixth in the bank", "un-note 5, take 1", GatherBoxOverlay.where(row(6, 0, 5, 3)));
 		assertEquals("the sixth is nowhere", "un-note 5, 1 short", GatherBoxOverlay.where(row(6, 0, 5, 0)));
-		assertEquals("un-note 5 + 1 in bank, 2 short", GatherBoxOverlay.where(row(8, 0, 5, 1)));
+		assertEquals("un-note 5, take 1, 2 short", GatherBoxOverlay.where(row(8, 0, 5, 1)));
 		assertEquals("in bank", GatherBoxOverlay.where(row(6, 2, 0, 9)));
 		assertEquals("bank has 3, 1 short", GatherBoxOverlay.where(row(6, 2, 0, 3)));
 		assertEquals("not in bank", GatherBoxOverlay.where(row(6, 2, 0, 0)));

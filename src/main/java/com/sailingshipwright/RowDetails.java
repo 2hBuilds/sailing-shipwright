@@ -160,6 +160,17 @@ final class RowDetails
 		return y - top;
 	}
 
+	/** A change in words as a sentence, the same in every opened row: "Opens fetid waters." */
+	static String asSentence(String s)
+	{
+		if (s.isEmpty())
+		{
+			return s;
+		}
+		final String t = s.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + s.substring(1);
+		return t.endsWith(".") ? t : t + ".";
+	}
+
 	/** The most lines of a facility's own description a built row's details show. */
 	static final int BUILT_DESCRIPTION = 3;
 
@@ -201,8 +212,7 @@ final class RowDetails
 			if (!c.isNumber())
 			{
 				any = true;
-				y = paragraph(ink, c.words.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + c.words.substring(1) + ".",
-					Ink.PLAIN, ix, y, ir - ix);
+				y = paragraph(ink, asSentence(c.words), Ink.PLAIN, ix, y, ir - ix);
 			}
 		}
 		return any ? y + 1.5f : y;
@@ -217,7 +227,7 @@ final class RowDetails
 	{
 		final Upgrade u = r.upgrade;
 		final Font f = Ink.ui(WORDS, false, 0f);
-		String text = "top tier";
+		String text = "Top tier";
 		Color colour = Ink.TOP;
 		Part target = null;
 		if (u != null)
@@ -228,13 +238,13 @@ final class RowDetails
 			if (best >= 0)
 			{
 				target = rungs.get(best).part;
-				text = "upgrade available: " + target.tier();
+				text = "Upgrade available: " + target.tier();
 				colour = Ink.GREEN;
 			}
 			else if (at >= 0 && at + 1 < u.tiers.size())
 			{
 				target = u.tiers.get(at + 1);
-				text = "Next: " + target.tier() + " at " + Ladder.roadLevel(target, levels);
+				text = "Next: " + target.tier() + " at " + Ladder.roadLevelWords(target, levels);
 				colour = Ink.AMBER;
 			}
 		}
@@ -318,13 +328,13 @@ final class RowDetails
 			if (!c.isNumber())
 			{
 				any = true;
-				y = paragraph(ink, "= " + c.words, Ink.PLAIN, ix, y, ir - ix);
+				y = paragraph(ink, asSentence(c.words), Ink.PLAIN, ix, y, ir - ix);
 			}
 		}
 		if (!any)
 		{
 			final String s = Wording.sentence(part);
-			y = paragraph(ink, "= " + (s.isEmpty() ? Wording.NO_CHANGE : s), Ink.PLAIN, ix, y, ir - ix);
+			y = paragraph(ink, asSentence(s.isEmpty() ? Wording.NO_CHANGE : s), Ink.PLAIN, ix, y, ir - ix);
 		}
 		return y + 1.5f;
 	}
@@ -423,7 +433,7 @@ final class RowDetails
 			{
 				final Recommend.Row target = view.roadFor(ink.listAll).ofTier(u.tag, rung.part.row);
 				final String id = target == null ? null : target.id();
-				final String hint = target == null ? "" : target == r ? "" : "Click to open";
+				final String hint = target == null ? "" : target == r ? "" : "Click to open it in the list.";
 				ink.button(new Rectangle(Math.round(cx - step / 2f), Math.round(top), Math.round(step), 20),
 					id == null || target == r ? null : () -> ink.openRow.accept(id), PartCard.wiki(model, rung.part.name),
 					PartCard.tierCard(model, u, rung, hint));
@@ -713,8 +723,8 @@ final class RowDetails
 			final boolean ready = check.ready();
 			ink.button(rect, () -> ink.gatherClick.accept(key), HoverCard.Content.tip(lit ? "Inventory check: on" : "Inventory check",
 				lit ? "Click to turn it off. Closing this row or the bank turns it off too."
-					: ready ? "You carry everything this part needs. Click to check it in game."
-					: "Click to check your inventory and bank for what this part needs."));
+					: ready ? "You carry everything this part needs. Click to mark it in your inventory."
+					: "Click to mark this part's materials in your inventory and bank."));
 		}
 		final String wiki = "wiki ›";
 		final Font wf = Ink.ui(WORDS, false, 0f);

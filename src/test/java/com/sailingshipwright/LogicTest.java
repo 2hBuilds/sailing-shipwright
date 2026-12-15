@@ -107,7 +107,7 @@ public class LogicTest
 		final StatDelta.Change acc = change(u, Stats.Kind.ACCELERATION);
 		assertEquals("0.5", acc.before);
 		assertEquals("1.0", acc.after);
-		assertEquals("x2", acc.chip);
+		assertEquals("×2", acc.chip);
 		final StatDelta.Change boost = change(u, Stats.Kind.BOOST);
 		assertEquals("27", boost.before);
 		assertEquals("30", boost.after);
@@ -122,8 +122,8 @@ public class LogicTest
 	{
 		final Upgrade u = upgrade(UpgradeFinder.forBoat(boat(Boat.SLOOP), LEVELS), "C");
 		final StatDelta.Change armour = change(u, Stats.Kind.ARMOUR);
-		assertEquals("-4", armour.before);
-		assertEquals("-6", armour.after);
+		assertEquals("4", armour.before);
+		assertEquals("6", armour.after);
 		final StatDelta.Change hp = change(u, Stats.Kind.HP);
 		assertEquals("90", hp.before);
 		assertEquals("100", hp.after);
@@ -261,7 +261,7 @@ public class LogicTest
 		assertEquals(9, by.get(FakeGameData.LEAD_BAR).have);
 		assertEquals(Materials.Status.ALL, by.get(FakeGameData.LEAD_BAR).status());
 		assertEquals("three of the four are fully owned", 3, lines.stream().filter(l -> l.status() == Materials.Status.ALL).count());
-		assertEquals("get 150 more adamantite nails, then build", m.verdict(lines, false));
+		assertEquals("get adamantite nails ×150, then build", m.verdict(lines, false));
 	}
 
 	@Test
@@ -358,7 +358,7 @@ public class LogicTest
 		assertEquals("3.5", StatDelta.speed(t.get(Stats.Kind.SPEED_CAP)));
 		assertEquals("0.5", StatDelta.acceleration(t.get(Stats.Kind.ACCELERATION)));
 		assertEquals(27, t.get(Stats.Kind.BOOST));
-		assertEquals("-4", StatDelta.armour(t.get(Stats.Kind.ARMOUR)));
+		assertEquals("4", StatDelta.armour(t.get(Stats.Kind.ARMOUR)));
 		assertEquals(120, t.get(Stats.Kind.CARGO));
 	}
 

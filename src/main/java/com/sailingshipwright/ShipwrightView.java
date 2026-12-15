@@ -633,12 +633,23 @@ final class ShipwrightView extends JComponent
 	/** A point on the panel in layout units. */
 	private Point logical(Point p)
 	{
-		return new Point(Math.round(p.x / zoom), Math.round(p.y / zoom));
+		return new Point(Math.round(p.x / zoom - inset(getWidth())), Math.round(p.y / zoom));
 	}
 
+	/**
+	 * The page's width in layout units. Every box (the tabs, the drawings, the stats, an opened row's gold frame) has its
+	 * sides on x = 0 and x = width - 1; the page is laid out about one unit narrower than the view and moved right by
+	 * {@link #inset}, so both sides sit the same distance from the view's edges at any width and text size.
+	 */
 	private int layoutWidth(int w)
 	{
-		return Math.round(w / zoom);
+		return Math.max(1, Math.round(w / zoom - 1f));
+	}
+
+	/** How far right the page is moved, in layout units: half of what the boxes leave of the view's exact width. */
+	private float inset(int w)
+	{
+		return (w / zoom - (layoutWidth(w) - 1)) / 2f;
 	}
 
 	private Ink.Region at(Point p)
@@ -667,7 +678,6 @@ final class ShipwrightView extends JComponent
 		try
 		{
 			final Ink ink = configure(new Ink(g, layoutWidth(w), false, null, heights));
-			ink.exactWidth = w / zoom;
 			final int h = render(ink);
 			regions = ink.regions;
 			layout = ink.layout;
@@ -816,10 +826,10 @@ final class ShipwrightView extends JComponent
 		final Graphics2D g = (Graphics2D) graphics.create();
 		final Graphics2D zoomed = (Graphics2D) graphics.create();
 		zoomed.scale(zoom, zoom);
+		zoomed.translate(inset(getWidth()), 0);
 		try
 		{
 			final Ink ink = configure(new Ink(zoomed, layoutWidth(getWidth()), true, hovered, heights));
-			ink.exactWidth = getWidth() / zoom;
 			final int h = Math.round(render(ink) * zoom);
 			regions = ink.regions;
 			final Ink.Region r = hovered == null ? null : at(new Point(hovered.x + 1, hovered.y + 1));
@@ -863,7 +873,7 @@ final class ShipwrightView extends JComponent
 		{
 			// The sheet: the two drawings in one frame, the legend line under it on the panel's ground.
 			final int sheetTop = y;
-			ink.ground("sheet", Ink.SHEET, 0, sheetTop, w);
+			ink.ground("sheet", Ink.SHEET, 0, sheetTop, w - 1);
 			dots(ink, sheetTop, w);
 			y = BoatDrawing.paint(ink, model, view, selectedKey(view), select, 1, y + 1, w - 2) + 2;
 			ink.measured("sheet", y - sheetTop);

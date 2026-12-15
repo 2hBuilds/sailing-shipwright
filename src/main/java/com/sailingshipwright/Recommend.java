@@ -247,7 +247,7 @@ final class Recommend
 				final int item = Rows.firstInt(game.field(trial, columns[i], 0), -1);
 				if (item >= 0)
 				{
-					out.add(new Unlock(item, name + ", " + ranks[i] + " rank"));
+					out.add(new Unlock(item, "a " + name + " reward (" + ranks[i] + " rank)"));
 				}
 			}
 		}
@@ -757,8 +757,8 @@ final class Recommend
 		}
 		if (Schematics.needed(tier))
 		{
-			out.add("its schematic");
+			out.add("the schematic");
 		}
-		return out.isEmpty() ? "" : "Needs: " + String.join("; ", out);
+		return out.isEmpty() ? "" : "Needs " + String.join(" and ", out) + ".";
 	}
 }

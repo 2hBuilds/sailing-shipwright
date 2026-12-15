@@ -308,7 +308,7 @@ public class BoxAnswersTest
 		int found = 0;
 		for (Ink.Region r : regions(view))
 		{
-			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null)
+			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip != null && StatsBox.TIP_CLICK.equals(r.tip.hint) && r.card == null)
 			{
 				if (found++ == 0)
 				{
@@ -339,7 +339,7 @@ public class BoxAnswersTest
 		// A second click on the stat closes the answer.
 		for (Ink.Region r : regions(view))
 		{
-			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null)
+			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip != null && StatsBox.TIP_CLICK.equals(r.tip.hint) && r.card == null)
 			{
 				r.click.run();
 				break;
@@ -348,7 +348,7 @@ public class BoxAnswersTest
 		assertFalse(road(view));
 		for (Ink.Region r : regions(view))
 		{
-			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null)
+			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip != null && StatsBox.TIP_CLICK.equals(r.tip.hint) && r.card == null)
 			{
 				r.click.run();
 				break;
@@ -390,7 +390,7 @@ public class BoxAnswersTest
 		assertNotNull(view.openRowId());
 		for (Ink.Region r : regions(view))
 		{
-			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null)
+			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip != null && StatsBox.TIP_CLICK.equals(r.tip.hint) && r.card == null)
 			{
 				r.click.run();
 				break;

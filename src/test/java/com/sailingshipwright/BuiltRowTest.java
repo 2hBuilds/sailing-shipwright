@@ -192,8 +192,8 @@ public class BuiltRowTest
 				final String need = game.itemName(n.itemId);
 				assertFalse("no materials: " + need, ink.spoken.stream().anyMatch(s -> s.equals(need)));
 			}
-			assertTrue("the next-tier line", ink.spoken.stream().anyMatch(s -> s.startsWith("Next: ") || s.startsWith("upgrade available: ")
-				|| s.equals("top tier")));
+			assertTrue("the next-tier line", ink.spoken.stream().anyMatch(s -> s.startsWith("Next: ") || s.startsWith("Upgrade available: ")
+				|| s.equals("Top tier")));
 			// What a hull gives: a line a stat it sets, as its own number ("HULL HP 100"), not a change.
 			final Recommend.Row hull = sloop.roadFor(all).builtOf(Slot.HULL.letter);
 			final Ink open = paint(m, sloop, hull.id(), null, all);
@@ -257,7 +257,7 @@ public class BuiltRowTest
 				if (r.upgrade != null && r.upgrade.slot == null && r.upgrade.tiers.size() < 2)
 				{
 					final Ink ink = paint(m, v, r.id(), null, false);
-					assertTrue(r.name, ink.spoken.contains("top tier"));
+					assertTrue(r.name, ink.spoken.contains("Top tier"));
 					assertTrue(r.name, ink.spoken.contains("wiki ›"));
 					return;
 				}

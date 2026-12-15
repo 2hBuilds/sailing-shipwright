@@ -98,7 +98,7 @@ public interface SailingShipwrightConfig extends Config
 	@ConfigItem(
 		keyName = FILTER_BANK,
 		name = "Show only the materials in the bank",
-		description = "With a card's box button lit, your bank shows only that upgrade's materials. Needs RuneLite's Bank Tags plugin on.",
+		description = "While an upgrade's inventory check is on, your bank shows only its materials. Needs RuneLite's Bank Tags plugin on.",
 		position = 7
 	)
 	default boolean filterBank()

@@ -23,7 +23,7 @@ final class PartCard
 		{
 			if (c.isNumber())
 			{
-				rows.add(new Object[]{sentenceCase(c.label), c.before + " > " + c.after, c.worse ? HoverCard.RED : HoverCard.GREEN});
+				rows.add(new Object[]{sentenceCase(c.label), c.before + " → " + c.after, c.worse ? HoverCard.RED : HoverCard.GREEN});
 			}
 			else
 			{

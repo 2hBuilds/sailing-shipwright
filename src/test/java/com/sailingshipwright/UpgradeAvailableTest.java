@@ -299,11 +299,11 @@ public class UpgradeAvailableTest
 			{state(base, first, last, null, Upgrade.State.READY), "Upgrade available", "Hull: " + first.tier() + " → " + last.tier(), click},
 			{state(base, null, last, null, Upgrade.State.READY), "Upgrade available", "Hull: build " + last.tier(), click},
 			{state(base, first, far, null, Upgrade.State.LOCKED), "Best for your level",
-				"Hull: " + first.tier() + ". Next: " + far.tier() + " at 72.", click},
+				"Hull: " + first.tier() + ". Next: " + far.tier() + " at Sailing 72.", click},
 			{state(base, first, null, far, Upgrade.State.MAX), "Best for your level",
-				"Hull: " + first.tier() + ". Next: " + far.tier() + " at 72.", click},
-			{state(base, last, null, null, Upgrade.State.TOP), "Top tier built", "Hull: " + last.tier() + ".", ""},
-			{state(base, null, far, null, Upgrade.State.LOCKED), "Needs a level", "Hull: " + far.tier() + " at 72.", ""}};
+				"Hull: " + first.tier() + ". Next: " + far.tier() + " at Sailing 72.", click},
+			{state(base, last, null, null, Upgrade.State.TOP), "Top tier built", "Hull: " + last.tier() + ".", "Click to see it in the list."},
+			{state(base, null, far, null, Upgrade.State.LOCKED), "Needs a level", "Hull: " + far.tier() + " at Sailing 72.", ""}};
 		for (Object[] c : cases)
 		{
 			final Upgrade u = (Upgrade) c[0];
@@ -382,10 +382,12 @@ public class UpgradeAvailableTest
 	/** The road with a row opened at a text size, on a page 237 px wide. */
 	private static Ink paintRow(PanelModel m, PanelModel.BoatView v, String openId, String litKey, BufferedImage[] image, float zoom)
 	{
-		final int units = Math.round(237 / zoom);
+		// As the view lays a page out: about a unit narrower than the view, moved right so both sides have the same gap.
+		final int units = Math.round(237 / zoom - 1f);
 		final BufferedImage img = new BufferedImage(237, 7000, BufferedImage.TYPE_INT_ARGB);
 		final Graphics2D g = img.createGraphics();
 		g.scale(zoom, zoom);
+		g.translate((237 / zoom - (units - 1)) / 2f, 0);
 		final Ink ink = new Ink(g, units, true, null);
 		ink.zoom = zoom;
 		ink.builtOpen = true;

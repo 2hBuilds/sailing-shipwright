@@ -127,14 +127,17 @@ final class BuildList
 		return mid - (float) (b.getY() + b.getHeight() / 2);
 	}
 
-	/** An opened row's frame: from 1 unit in, to 1 unit short of the view's right edge, so both gaps are the same. */
+	/**
+	 * An opened row's frame: on the same two sides as every other box on the page, x = 0 and x = w - 1 (the view moves
+	 * the page so those sit the same distance from both of its edges).
+	 */
 	static float frameWidth(Ink ink, int w)
 	{
-		return (ink.exactWidth > 0 ? ink.exactWidth : w) - 2f * FRAME_X;
+		return w - 1f;
 	}
 
 	/** Where an opened row's frame starts. */
-	static final float FRAME_X = 1f;
+	static final float FRAME_X = 0f;
 	private static final float PAD = 4f / 1.5f;
 	/**
 	 * Inside a row's square the name and its short line stand as one tight block, centred on the row's middle: from the
@@ -145,6 +148,12 @@ final class BuildList
 	private static final float LINE_STEP = 7.6f;
 	/** The block's depth under the last baseline (descenders). */
 	private static final float BLOCK_FOOT = 1.6f;
+	/** How far past a grid line the fold line may end and still let the first row start on that line, in layout units. */
+	static final float TUCK = 6f;
+	/** How far below its tightest place under the switch the tucked fold line sits (2.6 px at 175 %; the user's "B"). */
+	static final float FOLD_DROP = 1.5f;
+	/** The fold line's click area starts this far below its top, so a tucked fold line stays clear of the switch. */
+	static final float FOLD_CLICK_TOP = 2f;
 
 	/** One of the panel's big grid squares, in layout units: every row of the list is one (or, to wrap, two). */
 	static float cell(Ink ink)
@@ -372,9 +381,10 @@ final class BuildList
 	}
 
 	/** The dim line that ends the road. */
-	static String endWords(Recommend.Road road)
+	static String endWords(Recommend.Road road, boolean all)
 	{
-		return road.lockedHidden ? "locked upgrades are hidden (settings)" : "level 99: nothing left to build";
+		return road.lockedHidden ? "locked upgrades are hidden (settings)"
+			: all ? "level 99: nothing left to build" : "level 99: end of suggestions";
 	}
 
 	/** The room a row's name and short line have to the right of the picture, in layout units. */
@@ -613,7 +623,7 @@ final class BuildList
 		final float words = new Gutter(ink).words;
 		for (float x : new float[]{words, A_PICTURE + 1f})
 		{
-			if (x + builtW + (countW > 0 && builtW > 0 ? 6f : 0f) + countW <= w - 8f)
+			if (x + builtW + (countW > 0 && builtW > 0 ? 6f : 0f) + countW <= w - 3f)
 			{
 				return x;
 			}
@@ -755,11 +765,11 @@ final class BuildList
 		{
 			final String back = "× back";
 			final float bw = Ink.width(ink.g, head, back);
-			ink.textAt(back, head, Ink.LABEL, w - 5 - bw, titleBase);
-			ink.region(new Rectangle(Math.round(w - 8 - bw), top - 1, Math.round(bw + 6), BACK_H), () -> ink.back.run(),
+			ink.textAt(back, head, Ink.LABEL, w - 3 - bw, titleBase);
+			ink.region(new Rectangle(Math.round(w - 6 - bw), top - 1, Math.round(bw + 6), BACK_H), () -> ink.back.run(),
 				Collections.emptyList());
 			final String title = answerTitle(view, ink.answerSpot, ink.pinnedStat);
-			final int room = Math.round(w - 16 - bw);
+			final int room = Math.round(w - 14 - bw);
 			final Font sized = ink.shrinkTo(title, head, room, Ink.SMALL_FLOOR);
 			if (ink.textWidth(sized, title) <= room)
 			{
@@ -780,13 +790,13 @@ final class BuildList
 		{
 			final int titleEnd = ink.text("WHAT TO BUILD NEXT", head, Ink.AMBER, 2, titleBase);
 			// The switch sits at the right of the title; when it does not fit there it goes on the line under it.
-			if (titleEnd + 6 + switchWidth(ink) <= w - 5)
+			if (titleEnd + 6 + switchWidth(ink) <= w - 3)
 			{
-				paintSwitch(ink, w - 5, titleBase);
+				paintSwitch(ink, w - 3, titleBase);
 			}
 			else
 			{
-				paintSwitch(ink, w - 5, titleBase + 11);
+				paintSwitch(ink, w - 3, titleBase + 11);
 				extra = 11;
 			}
 		}
@@ -870,11 +880,30 @@ final class BuildList
 			}
 		}
 		float cy = PAD * 0.7f;
+		Item fold = null;
 		for (Item it : items)
 		{
 			if (onGrid(it.type))
 			{
-				cy += toGrid(ink, listTop + cy);
+				// The first row after the fold line starts on the grid line just above where the fold line ends when that
+				// is only a little way back: the fold line moves up into the room under the switch (the user, 2026-12-15,
+				// "the Hull can start on one square above ... and not have that awkward gap"; height B of fold-drop.png).
+				final float down = toGrid(ink, listTop + cy);
+				final float over = down > 0.01f ? cell(ink) - down : 0f;
+				if (fold != null && over > 0f && over <= TUCK)
+				{
+					fold.top -= Math.max(0f, over - FOLD_DROP);
+					cy -= over;
+				}
+				else
+				{
+					cy += down;
+				}
+				fold = null;
+			}
+			else if (it.type == T_FOLD)
+			{
+				fold = it;
 			}
 			it.top = cy;
 			cy += it.height;
@@ -947,7 +976,7 @@ final class BuildList
 					dimLine(ink, it.note, A_PICTURE + 2f, sy + 8.6f, w);
 					break;
 				default:
-					dimLine(ink, endWords(road), new Gutter(ink).words, sy + 8.6f, w);
+					dimLine(ink, endWords(road, ink.listAll), new Gutter(ink).words, sy + 8.6f, w);
 					break;
 			}
 		}
@@ -962,7 +991,7 @@ final class BuildList
 		final float x = foldBuiltX(ink, road, w);
 		if (!road.built.isEmpty())
 		{
-			final Rectangle rr = new Rectangle(1, Math.round(sy), w - 2, Math.round(BOUGHT));
+			final Rectangle rr = new Rectangle(1, Math.round(sy + FOLD_CLICK_TOP), w - 2, Math.round(BOUGHT - FOLD_CLICK_TOP));
 			layout.builtLine = rr;
 			ink.rowHighlight(rr);
 			ink.textAt(builtWords(layout.builtCount, ink.builtOpen), f, Ink.LINE_DIM, x >= 0 ? x : A_PICTURE + 1f, sy + 8.6f);
@@ -971,7 +1000,7 @@ final class BuildList
 		if (!count.isEmpty())
 		{
 			// At the right end of the line; under the built words when the two do not fit one line.
-			ink.textAt(count, f, Ink.GREEN, w - 8f - Ink.width(ink.g, f, count), x >= 0 ? sy + 8.6f : sy + 16.6f);
+			ink.textAt(count, f, Ink.GREEN, w - 3f - Ink.width(ink.g, f, count), x >= 0 ? sy + 8.6f : sy + 16.6f);
 		}
 	}
 

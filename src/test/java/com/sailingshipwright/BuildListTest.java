@@ -191,7 +191,7 @@ public class BuildListTest
 				heldByConstruction = onlyConstruction;
 				expected.add(BuildList.listName(r.name));
 			}
-			expected.add(BuildList.endWords(road));
+			expected.add(BuildList.endWords(road, false));
 			final Ink ink = paint(model(), v, null);
 			assertTrue(v.boat.name + ": " + expected + " in " + ink.spoken, inOrder(ink.spoken, expected));
 		}
@@ -745,7 +745,7 @@ public class BuildListTest
 		Ink.Region cell = null;
 		for (Ink.Region r : regions(w.view()))
 		{
-			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip == null && r.card == null)
+			if (r.bounds.height == StatsBox.ROW && r.click != null && r.wiki.isEmpty() && r.tip != null && StatsBox.TIP_CLICK.equals(r.tip.hint) && r.card == null)
 			{
 				cell = r;
 				break;
@@ -1155,7 +1155,7 @@ public class BuildListTest
 			}
 		}
 		assertNotNull("every tier has a dot with its card", dot);
-		assertEquals("Click to open", dot.tip.hint);
+		assertEquals("Click to open it in the list.", dot.tip.hint);
 		assertNotNull(dot.click);
 		final Ink.Region tierDot = dot;
 		onSwing(() ->

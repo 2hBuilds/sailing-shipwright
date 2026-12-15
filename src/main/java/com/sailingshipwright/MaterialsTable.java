@@ -113,7 +113,7 @@ final class MaterialsTable
 		ink.textAt(needed + " of " + Holdings.INVENTORY_SLOTS, bold, g.slotsShort() > 0 ? Ink.RED_DEEP : Ink.SOFT, sx, y + 7.2f);
 		if (g.slotsShort() > 0)
 		{
-			final String free = "free " + g.slotsShort() + " more";
+			final String free = "free up " + g.slotsShort();
 			ink.textAt(free, small, Ink.RED_DEEP, right - 1f - Ink.width(ink.g, small, free), y + 7.2f);
 		}
 		y += 10f;

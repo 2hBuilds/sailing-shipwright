@@ -240,7 +240,7 @@ public class BoxButtonTipTest
 	public void t4TheTipSaysWhatTheButtonDoes()
 	{
 		assertEquals("Inventory check", button.tip.title);
-		assertEquals("Click to check your inventory and bank for what this part needs.", button.tip.description);
+		assertEquals("Click to mark this part's materials in your inventory and bank.", button.tip.description);
 
 		// Lit, it says it is on and how it goes off.
 		final PanelModel.BoatView sloop = model(null).boats.get(0);

@@ -12,8 +12,8 @@
 - **One page.** Your boats on top, the boat's drawing, its stats, then what to build next - from the boat as bought to level 99, with a "you are here" line at your level.
 - **Every boat you own, from login.** No boarding needed. Each boat is a tab with where it is and how many upgrades are available.
 - **Colours that mean one thing.** Green: an upgrade is available. Blue: the best for your level. Rest the mouse on a part of the drawing for the words.
-- **What each upgrade does.** In plain words: speed 1.5 → 2.0, hull HP +20, cargo 20 → 60, storm-proof, the waters it opens.
-- **What raises each stat.** A green arrow marks a stat you can raise now. Click it for what raises it.
+- **What each upgrade does.** In plain words: speed 1.5 → 2.0, hull HP +20, cargo 20 → 60, armour 4 → 6, the waters it opens.
+- **Every stat explained.** Rest the mouse on a stat, or on the waters, for what it means and what sets it. A green arrow marks a stat you can raise now; click it for what raises it.
 - **The game's own numbers.** Read from the game's tables, so a rebalance shows up without an update.
 
 ## Quick guide

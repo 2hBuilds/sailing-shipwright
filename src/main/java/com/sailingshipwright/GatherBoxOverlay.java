@@ -102,7 +102,7 @@ final class GatherBoxOverlay extends Overlay
 		}
 		if (s.gather.slotsShort() > 0)
 		{
-			out.add(new Line(-1, "Free " + s.gather.slotsShort() + (s.gather.slotsShort() == 1 ? " slot" : " slots"), "", RED));
+			out.add(new Line(-1, "Free up " + s.gather.slotsShort() + (s.gather.slotsShort() == 1 ? " slot" : " slots"), "", RED));
 		}
 		return out;
 	}
@@ -122,7 +122,7 @@ final class GatherBoxOverlay extends Overlay
 			{
 				return "un-note " + Materials.amount(unnote) + " at a bank";
 			}
-			return "un-note " + Materials.amount(unnote) + (take > 0 ? " + " + Materials.amount(take) + " in bank" : "")
+			return "un-note " + Materials.amount(unnote) + (take > 0 ? ", take " + Materials.amount(take) : "")
 				+ (lacking > 0 ? ", " + Materials.amount(lacking) + " short" : "");
 		}
 		if (lacking > 0)
