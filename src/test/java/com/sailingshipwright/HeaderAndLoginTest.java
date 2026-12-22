@@ -150,7 +150,7 @@ public class HeaderAndLoginTest
 	@Test
 	public void h3NothingIsCutOrOverlapsAtAnyTextSizeOrWidth()
 	{
-		for (int percent : new int[]{75, 100, 125, 150, 175, 200})
+		for (int percent : new int[]{150, 175, 200})
 		{
 			for (int px : new int[]{213, 225})
 			{
@@ -233,7 +233,7 @@ public class HeaderAndLoginTest
 	@Test
 	public void h4TheLoggedOutScreenIsAFaintSkiffAndTwoCentredLines()
 	{
-		for (int percent : new int[]{100, 150, 175, 200})
+		for (int percent : new int[]{150, 175, 200})
 		{
 			final BufferedImage[] image = new BufferedImage[1];
 			final Ink ink = emptyScreen(PanelModel.LOGGED_OUT, percent, image);
@@ -287,7 +287,7 @@ public class HeaderAndLoginTest
 		final PanelModel m = noBoats();
 		assertTrue(m.loggedIn);
 		assertTrue(m.boats.isEmpty());
-		for (int percent : new int[]{100, 175, 200})
+		for (int percent : new int[]{150, 175, 200})
 		{
 			final BufferedImage[] image = new BufferedImage[1];
 			final Ink ink = emptyScreen(m, percent, image);

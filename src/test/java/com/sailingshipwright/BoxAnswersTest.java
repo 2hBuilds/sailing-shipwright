@@ -449,7 +449,7 @@ public class BoxAnswersTest
 		for (Levels levels : new Levels[]{new Levels(1, 1), new Levels(50, 45), new Levels(70, 65), new Levels(99, 99)})
 		{
 			final PanelModel m = model(levels.sailing, levels.construction, null);
-			for (float zoom : new float[]{1f, 1.25f, 1.5f, 1.75f, 2f})
+			for (float zoom : new float[]{1.5f, 1.75f, 2f})
 			{
 				final int w = Math.round(225 / zoom);
 				final Ink ink = new Ink(new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics(), w, false, null);

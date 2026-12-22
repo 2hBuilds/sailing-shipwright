@@ -11,14 +11,11 @@ final class GatherState
 	final String key;
 	final String partName;
 	final Gather gather;
-	/** true for a facility: building it also needs a saw and a hammer (OSRS Wiki, Boat facilities). */
-	final boolean facility;
 
-	GatherState(String key, String partName, Gather gather, boolean facility)
+	GatherState(String key, String partName, Gather gather)
 	{
 		this.key = key;
 		this.partName = partName;
 		this.gather = gather;
-		this.facility = facility;
 	}
 }

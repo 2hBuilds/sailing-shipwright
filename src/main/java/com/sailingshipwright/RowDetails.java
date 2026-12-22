@@ -137,7 +137,7 @@ final class RowDetails
 		{
 			if (lit)
 			{
-				final Gather check = model.materials.gather(part.materials, r.times);
+				final Gather check = model.materials.gather(part, r.times);
 				y = MaterialsTable.paintCarry(ink, model, check, part, ix, y, iw) + 1f;
 			}
 			else
@@ -692,7 +692,7 @@ final class RowDetails
 				used = BUTTON + 1f + BUTTON;
 			}
 			final Rectangle rect = new Rectangle(Math.round(ix), Math.round(y), Math.round(bw), Math.round(BUTTON));
-			final Gather check = model.materials.gather(r.part.materials, r.times);
+			final Gather check = model.materials.gather(r.part, r.times);
 			if (ink.paint)
 			{
 				final Rectangle2D.Float box = new Rectangle2D.Float(ix, y, bw, BUTTON);

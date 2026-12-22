@@ -23,7 +23,7 @@
 3. **Pick a boat.** Click its tab.
 4. **Read "What to build next".** Click a row to open it in place.
 5. **Click a part or a numbered spot** on the drawing to jump to it in the list.
-6. **Settings.** Click the settings icon at the top: text size (175% by default, up to 200%), the sidebar icon, and the switches.
+6. **Settings.** Click the settings icon at the top: text size (150%, 175% or 200%), the sidebar icon, and the switches.
 
 ## Good to know
 
@@ -81,6 +81,7 @@
 
 - **Suggested** lists what helps most: your parts, your facilities, and what the Barracuda Trials and salvaging want.
 - **All** lists everything that fits your boat: every tier of every part, and every facility your free spots can take, their names in grey.
+- **Your built parts** fold into one line. It stays open or folded, the way you leave it.
 - **Built parts open too.** Click one for what it gives your boat, its tiers, what is next and the wiki link.
 - **One row, one square.** Every row sits in a square of the panel's grid: the level, its dot, the part and a short line of what it does.
 
@@ -107,6 +108,7 @@
 
 - **Click "check inventory"** in an opened row. It reads "checking inventory" while it is on.
 - **In the panel:** what you carry, where the rest is (your bank, a note, nowhere) and the inventory slots the build takes.
+- **A saw and a hammer too.** A facility needs both, so the check looks for them: any kind, carried or worn.
 - **At the bank:** your bank shows only that part's materials, each with the number to take out. This uses RuneLite's Bank Tags plugin; a setting turns it off.
 - **On your items:** green for carried, orange for still short, an N on a noted item to un-note.
 - **The Missing box** lists what you still need. Hold Alt to drag it.

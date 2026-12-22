@@ -73,10 +73,10 @@ final class Materials
 		this.stackable = stackable;
 	}
 
-	/** The inventory check for an upgrade's materials, {@code times} over. */
-	Gather gather(List<Part.Need> needs, int times)
+	/** The inventory check for a part's materials, {@code times} over, and the tools when it is a facility. */
+	Gather gather(Part part, int times)
 	{
-		return Gather.of(needs, times, holdings, names, stackable);
+		return Gather.of(part.materials, times, holdings, names, stackable, part.table == PartTable.FACILITY);
 	}
 
 	Holdings holdings()

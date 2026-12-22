@@ -3,8 +3,6 @@ package com.sailingshipwright;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
-import net.runelite.client.config.Range;
-import net.runelite.client.config.Units;
 
 /**
  * The plugin's settings. Flat on purpose: every item is declared here and this interface extends {@link Config}
@@ -21,11 +19,17 @@ public interface SailingShipwrightConfig extends Config
 	String COUNT_INVENTORY = "countInventory";
 	String HIDE_QUEST_BOATS = "hideQuestBoats";
 	String WIKI_ON_RIGHT_CLICK = "wikiOnRightClick";
-	String TEXT_SIZE = "textSize";
+	/**
+	 * The text size's key since it became a choice of three. Up to 1.4.0 it was "textSize", a number the choice cannot
+	 * read, so it has a key of its own and the plugin moves a saved number across once, at start-up.
+	 */
+	String TEXT_SIZE = "textSizeChoice";
 	String FILTER_BANK = "filterBank";
 	String SIDEBAR_ICON = "sidebarIcon";
 	String LIST_ALL = "listAll";
-	String TEXT_SIZE_SET = "textSizeSetTo175";
+	/** Whether the "N built" line was last left open, one for each side of the Suggested | All switch. */
+	String BUILT_OPEN_SUGGESTED = "builtOpenSuggested";
+	String BUILT_OPEN_ALL = "builtOpenAll";
 
 	@ConfigItem(
 		keyName = SHOW_LOCKED,
@@ -82,17 +86,15 @@ public interface SailingShipwrightConfig extends Config
 		return true;
 	}
 
-	@Range(min = 75, max = 200)
-	@Units(Units.PERCENT)
 	@ConfigItem(
 		keyName = TEXT_SIZE,
 		name = "Text size",
 		description = "Makes all of the panel's text bigger or smaller together; the layout follows.",
 		position = 6
 	)
-	default int textSize()
+	default TextSize textSize()
 	{
-		return 175;
+		return TextSize.P175;
 	}
 
 	@ConfigItem(
@@ -117,23 +119,6 @@ public interface SailingShipwrightConfig extends Config
 		return false;
 	}
 
-	/**
-	 * Hidden: set once the text size has been moved to 175 %. 1.3.0 made 175 % the default, but RuneLite had saved
-	 * the old default for everyone who ran an earlier version, so 1.3.1 sets every player to 175 % once
-	 * (the user's word, 2026-12-13: "i want all to get set to 175%"); from then on the player's own choice sticks.
-	 */
-	@ConfigItem(
-		keyName = TEXT_SIZE_SET,
-		name = "",
-		description = "",
-		hidden = true,
-		position = 10
-	)
-	default boolean textSizeSetTo175()
-	{
-		return false;
-	}
-
 	@ConfigItem(
 		keyName = SIDEBAR_ICON,
 		name = "Sidebar icon",
@@ -143,6 +128,68 @@ public interface SailingShipwrightConfig extends Config
 	default SidebarIcon sidebarIcon()
 	{
 		return SidebarIcon.BOAT_AND_COIN;
+	}
+
+	/** Not a setting of its own: the panel remembers how the player left the "N built" line in Suggested. */
+	@ConfigItem(
+		keyName = BUILT_OPEN_SUGGESTED,
+		name = "Built parts open in Suggested",
+		description = "Remembers whether the built parts were left open in Suggested.",
+		position = 10,
+		hidden = true
+	)
+	default boolean builtOpenSuggested()
+	{
+		return false;
+	}
+
+	/** The same for All, which starts with the built parts open. */
+	@ConfigItem(
+		keyName = BUILT_OPEN_ALL,
+		name = "Built parts open in All",
+		description = "Remembers whether the built parts were left open in All.",
+		position = 11,
+		hidden = true
+	)
+	default boolean builtOpenAll()
+	{
+		return true;
+	}
+
+	/** The sizes the panel's text can be, smallest first; each is shown as its percent. */
+	enum TextSize
+	{
+		P150(150),
+		P175(175),
+		P200(200);
+
+		/** The size in percent. */
+		final int percent;
+
+		TextSize(int percent)
+		{
+			this.percent = percent;
+		}
+
+		/** The size closest to {@code percent}: what a number saved by an earlier version becomes. */
+		static TextSize nearest(int percent)
+		{
+			TextSize best = P150;
+			for (TextSize size : values())
+			{
+				if (Math.abs((long) percent - size.percent) < Math.abs((long) percent - best.percent))
+				{
+					best = size;
+				}
+			}
+			return best;
+		}
+
+		@Override
+		public String toString()
+		{
+			return percent + "%";
+		}
 	}
 
 	/** The pictures the sidebar button can show; each is shown as its words. */

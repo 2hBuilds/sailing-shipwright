@@ -69,7 +69,7 @@ public class UpgradeAvailableTest
 	// ---- the callouts never meet each other
 
 	/** The sizes the panel is drawn at: {width in layout units, text zoom}; the screen width is the same, 234 px, in each. */
-	private static final float[][] SIZES = {{234f, 1f}, {187.2f, 1.25f}, {156f, 1.5f}, {133.7f, 1.75f}, {117f, 2f}};
+	private static final float[][] SIZES = {{156f, 1.5f}, {133.7f, 1.75f}, {117f, 2f}};
 
 	/** What one drawing laid down: each callout's box in the sheet's units, the picture, and the regions. */
 	private static final class Drawn
@@ -194,7 +194,7 @@ public class UpgradeAvailableTest
 		final PanelModel m = model(70, 65);
 		for (PanelModel.BoatView v : m.boats)
 		{
-			for (Rectangle2D r : drawn(m, allReady(v), null, SIZES[2]).boxes)
+			for (Rectangle2D r : drawn(m, allReady(v), null, SIZES[0]).boxes)
 			{
 				assertEquals(v.boat.name + ": one line, 14 high", 14.0, r.getHeight(), 0.01);
 			}
@@ -245,7 +245,7 @@ public class UpgradeAvailableTest
 		// Selected: an amber box, whatever its state.
 		for (Object[] c : cases)
 		{
-			final Drawn d = drawn(m, replaced(sloop, base.tag, (Upgrade) c[0]), "U:" + base.tag, SIZES[2]);
+			final Drawn d = drawn(m, replaced(sloop, base.tag, (Upgrade) c[0]), "U:" + base.tag, SIZES[0]);
 			final Rectangle2D hull = d.boxes.get(0);
 			assertTrue("the selected callout is amber", d.near((float) hull.getMaxX() - 1.5f, (float) hull.getY() + 7f, Ink.AMBER));
 		}
@@ -312,7 +312,7 @@ public class UpgradeAvailableTest
 			assertEquals(c[2], tip.description);
 			assertEquals(c[3], tip.hint);
 			// And the drawing's own hull callout carries it.
-			final Drawn d = drawn(m, replaced(sloop, base.tag, u), null, SIZES[2]);
+			final Drawn d = drawn(m, replaced(sloop, base.tag, u), null, SIZES[0]);
 			int carrying = 0;
 			for (Ink.Region r : d.regions)
 			{
@@ -329,7 +329,7 @@ public class UpgradeAvailableTest
 		// Every callout of the real boats has one, and no more than the callouts.
 		for (PanelModel.BoatView v : m.boats)
 		{
-			final Drawn d = drawn(m, v, null, SIZES[2]);
+			final Drawn d = drawn(m, v, null, SIZES[0]);
 			int tips = 0;
 			for (Ink.Region r : d.regions)
 			{

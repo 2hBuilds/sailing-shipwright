@@ -62,6 +62,10 @@ public class SailingShipwrightPlugin extends Plugin
 	/** The sidebar button's place. */
 	private static final int NAV_PRIORITY = 7;
 
+	/** The keys versions up to 1.4.0 stored the text size under: its number, and the mark 1.3.1's move to 175 % left. */
+	private static final String OLD_TEXT_SIZE = "textSize";
+	private static final String OLD_TEXT_SIZE_MARK = "textSizeSetTo175";
+
 	/** The varbits whose change means the fleet may look different. */
 	private static final Set<Integer> WATCHED = watched();
 
@@ -105,6 +109,8 @@ public class SailingShipwrightPlugin extends Plugin
 	private Map<Integer, Integer> inventory = Collections.emptyMap();
 	private Map<Integer, Integer> inventoryNoted = Collections.emptyMap();
 	private int freeSlots = Holdings.INVENTORY_SLOTS;
+	/** What is worn: a saw or a hammer there serves as one carried. */
+	private Map<Integer, Integer> worn = Collections.emptyMap();
 	private Map<Integer, Integer> bank = Collections.emptyMap();
 	/**
 	 * The one name of the bank tab that shows a lit part's materials (lower case, as Bank Tags keeps its names). One
@@ -150,7 +156,7 @@ public class SailingShipwrightPlugin extends Plugin
 		shownIcon = config.sidebarIcon();
 		navButton = navigationButton(shownIcon);
 		clientToolbar.addNavigation(navButton);
-		moveTextSizeOnce();
+		moveOldTextSize();
 		applyTextSize();
 		applyHideDrawings();
 		applyListAll();
@@ -251,6 +257,11 @@ public class SailingShipwrightPlugin extends Plugin
 			readInventory(event.getItemContainer());
 			dirty = true;
 		}
+		else if (id == InventoryID.WORN)
+		{
+			worn = count(event.getItemContainer());
+			dirty = true;
+		}
 		else if (id == InventoryID.BANK)
 		{
 			bank = count(event.getItemContainer());
@@ -299,6 +310,11 @@ public class SailingShipwrightPlugin extends Plugin
 			{
 				applyListAll();
 			}
+			else if (SailingShipwrightConfig.BUILT_OPEN_SUGGESTED.equals(event.getKey())
+				|| SailingShipwrightConfig.BUILT_OPEN_ALL.equals(event.getKey()))
+			{
+				applyBuiltKept();
+			}
 			else if (SailingShipwrightConfig.SIDEBAR_ICON.equals(event.getKey()))
 			{
 				onSwing(this::applyIcon);
@@ -318,6 +334,7 @@ public class SailingShipwrightPlugin extends Plugin
 		if (!inventoryRead)
 		{
 			readInventory(client.getItemContainer(InventoryID.INV));
+			worn = count(client.getItemContainer(InventoryID.WORN));
 			dirty = true;
 		}
 		if (dirty)
@@ -337,8 +354,8 @@ public class SailingShipwrightPlugin extends Plugin
 		}
 		final GameData game = new ClientGameData(client, itemManager);
 		final Levels levels = new Levels(client.getRealSkillLevel(Skill.SAILING), client.getRealSkillLevel(Skill.CONSTRUCTION));
-		final Holdings holdings = new Holdings(bank, inventory, inventoryNoted, freeSlots, bankSeen, bankSeenAt,
-			config.countInventory());
+		final Holdings holdings = new Holdings(bank, inventory, inventoryNoted, worn, freeSlots, bankSeen,
+			bankSeenAt, config.countInventory());
 		try
 		{
 			final PanelModel model = PanelModel.build(game, catalog, levels, holdings, config, gatherKey);
@@ -352,8 +369,7 @@ public class SailingShipwrightPlugin extends Plugin
 			else
 			{
 				gatherState = new GatherState(model.gather.key, model.gather.part.name,
-					model.materials.gather(model.gather.part.materials, model.gather.times),
-					model.gather.part.table == PartTable.FACILITY);
+					model.materials.gather(model.gather.part, model.gather.times));
 			}
 			publish(model);
 		}
@@ -497,11 +513,19 @@ public class SailingShipwrightPlugin extends Plugin
 		}
 	}
 
-	/** Whether an item is one of the lit part's materials (the bank tag's test). */
+	/**
+	 * Whether an item is one of the lit part's materials, or a saw or hammer when the part is built with them (the
+	 * bank tag's test).
+	 */
 	private boolean isMaterial(int itemId)
 	{
 		final GatherState s = gatherState;
-		return s != null && s.gather.row(itemManager.canonicalize(itemId)) != null;
+		if (s == null)
+		{
+			return false;
+		}
+		final int item = itemManager.canonicalize(itemId);
+		return s.gather.row(item) != null || !s.gather.tools.isEmpty() && Tools.is(item);
 	}
 
 	/** What the overlays draw from (read by the flow tests). */
@@ -534,6 +558,7 @@ public class SailingShipwrightPlugin extends Plugin
 	{
 		catalog = null;
 		inventory = Collections.emptyMap();
+		worn = Collections.emptyMap();
 		bank = Collections.emptyMap();
 		bankSeen = false;
 		bankSeenAt = 0;
@@ -568,25 +593,41 @@ public class SailingShipwrightPlugin extends Plugin
 		}
 	}
 
-	/** The "Text size" setting, handed to the panel on the Swing thread. */
 	/**
-	 * Sets the text size to 175 % once ({@link SailingShipwrightConfig#textSizeSetTo175}): RuneLite had saved the old
-	 * default, 150 %, for every player of an earlier version.
+	 * Moves the text size an earlier version saved, a number under the old key, to the choice of three, then drops
+	 * both old keys so this happens once. A size saved after 1.3.1's move to 175 % (marked by
+	 * "textSizeSetTo175") is the player's own and goes to the nearest of the three; without the mark it is only the
+	 * old default RuneLite had saved for them, so they get 175 %.
 	 */
-	private void moveTextSizeOnce()
+	private void moveOldTextSize()
 	{
-		if (config.textSizeSetTo175())
+		final String old = configManager.getConfiguration(SailingShipwrightConfig.GROUP, OLD_TEXT_SIZE);
+		if (old == null)
 		{
 			return;
 		}
-		configManager.setConfiguration(SailingShipwrightConfig.GROUP, SailingShipwrightConfig.TEXT_SIZE, 175);
-		configManager.setConfiguration(SailingShipwrightConfig.GROUP, SailingShipwrightConfig.TEXT_SIZE_SET, true);
+		SailingShipwrightConfig.TextSize size = SailingShipwrightConfig.TextSize.P175;
+		if ("true".equals(configManager.getConfiguration(SailingShipwrightConfig.GROUP, OLD_TEXT_SIZE_MARK)))
+		{
+			try
+			{
+				size = SailingShipwrightConfig.TextSize.nearest(Integer.parseInt(old));
+			}
+			catch (NumberFormatException e)
+			{
+				log.debug("the saved text size {} is not a number", old);
+			}
+		}
+		configManager.setConfiguration(SailingShipwrightConfig.GROUP, SailingShipwrightConfig.TEXT_SIZE, size);
+		configManager.unsetConfiguration(SailingShipwrightConfig.GROUP, OLD_TEXT_SIZE);
+		configManager.unsetConfiguration(SailingShipwrightConfig.GROUP, OLD_TEXT_SIZE_MARK);
 	}
 
+	/** The "Text size" setting, handed to the panel on the Swing thread. */
 	private void applyTextSize()
 	{
 		final SailingShipwrightPanel p = panel;
-		final int percent = config.textSize();
+		final int percent = config.textSize().percent;
 		if (p != null)
 		{
 			SwingUtilities.invokeLater(() -> p.setTextSize(percent));
@@ -612,6 +653,18 @@ public class SailingShipwrightPlugin extends Plugin
 		if (p != null)
 		{
 			SwingUtilities.invokeLater(() -> p.setListAll(all));
+		}
+	}
+
+	/** How the "N built" line was last left, handed to the panel on the Swing thread ("Reset to default" changes it too). */
+	private void applyBuiltKept()
+	{
+		final SailingShipwrightPanel p = panel;
+		final boolean suggested = config.builtOpenSuggested();
+		final boolean all = config.builtOpenAll();
+		if (p != null)
+		{
+			SwingUtilities.invokeLater(() -> p.setBuiltKept(suggested, all));
 		}
 	}
 

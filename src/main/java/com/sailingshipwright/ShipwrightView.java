@@ -18,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JViewport;
@@ -62,6 +63,13 @@ final class ShipwrightView extends JComponent
 	/** The id of the row opened in the build list, per boat slot, and the slots whose built rows are unfolded. */
 	private final Map<Integer, String> open = new HashMap<>();
 	private final Set<Integer> builtOpen = new HashSet<>();
+	/** How the player last left the "N built" line, for every boat: in Suggested, and in All. */
+	private boolean keptSuggested;
+	private boolean keptAll = true;
+	/** Told when the "N built" line is clicked, with the mode (true for All) and the new state, so the panel can store it. */
+	private BiConsumer<Boolean, Boolean> onBuiltToggle = (all, unfolded) ->
+	{
+	};
 	/** What the sidebar is to be scrolled to once the page is laid out again (see {@link #settle}). */
 	private static final int NO_REVEAL = 0;
 	private static final int REVEAL_TOP = 1;
@@ -281,14 +289,33 @@ final class ShipwrightView extends JComponent
 		relayout();
 	}
 
-	/** The built rows' fold as a mode starts it: folded in Suggested, open in All (for the boat shown). */
+	/** The built rows' fold as the player last left it in this mode (at first: folded in Suggested, open in All). */
 	private void foldDefault()
 	{
 		builtOpen.clear();
-		if (listAll && slot() >= 0)
+		if ((listAll ? keptAll : keptSuggested) && slot() >= 0)
 		{
 			builtOpen.add(slot());
 		}
+	}
+
+	/** Sets how the "N built" line was last left in each mode, from the stored settings (Swing thread). */
+	void setBuiltKept(boolean suggested, boolean all)
+	{
+		if (suggested == keptSuggested && all == keptAll)
+		{
+			return;
+		}
+		keptSuggested = suggested;
+		keptAll = all;
+		foldDefault();
+		relayout();
+	}
+
+	/** What to do when the "N built" line is clicked: the panel stores how it was left, for the mode it was in. */
+	void onBuiltToggle(BiConsumer<Boolean, Boolean> next)
+	{
+		onBuiltToggle = next;
 	}
 
 	/** Sets the list's mode from the stored setting (Swing thread); a change starts the list over in the new mode, in place. */
@@ -573,7 +600,7 @@ final class ShipwrightView extends JComponent
 		return layout;
 	}
 
-	/** A click on the "N built" line: the built rows unfold, or fold away again. */
+	/** A click on the "N built" line: the built rows unfold, or fold away again, and the choice is kept for every boat. */
 	private void toggleBuilt()
 	{
 		final int slot = slot();
@@ -586,6 +613,19 @@ final class ShipwrightView extends JComponent
 			{
 				open.remove(slot);
 			}
+		}
+		if (slot >= 0)
+		{
+			final boolean unfolded = builtOpen.contains(slot);
+			if (listAll)
+			{
+				keptAll = unfolded;
+			}
+			else
+			{
+				keptSuggested = unfolded;
+			}
+			onBuiltToggle.accept(listAll, unfolded);
 		}
 		dropStrayCheck();
 		relayout();

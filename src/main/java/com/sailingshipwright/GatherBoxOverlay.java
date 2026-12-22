@@ -23,7 +23,8 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 /**
  * The Missing box of the lit box button, in the look of 2h Inventory Setups Quick Check: what the part still needs in
  * the inventory, each with its picture and how many, and where it is (the bank, a note, nowhere). It shows for as
- * long as the button is lit and shrinks as things are taken out; nothing missing reads "All good".
+ * long as the button is lit and shrinks as things are taken out; a facility's saw and hammer are listed while there
+ * is none. Nothing missing reads "All good".
  *
  * <p>It stays in one place, bank open or closed: left of the inventory, its bottom level with the inventory's (as
  * the inventory sits with the bank closed), until
@@ -42,12 +43,15 @@ final class GatherBoxOverlay extends Overlay
 	private static final Color AMBER = new Color(255, 201, 74);
 
 	/** The box is this wide, and wider, up to {@link #WIDEST}, when a line's words need it. */
-	static final int WIDTH = 150;
-	static final int WIDEST = 200;
+	static final int WIDTH = 160;
+	static final int WIDEST = 210;
 	private static final int PAD = 6;
-	private static final int ROW = 26;
+	/** A line with a picture: the game's own item picture, 36 x 32, never scaled (shrunk, it lost whole rows of pixels). */
+	private static final int ROW = 34;
+	/** A line of words alone. */
+	private static final int WORDS_ROW = 16;
 	/** How far in a line's words start: past its picture. */
-	private static final int TEXT_X = PAD + 32;
+	private static final int TEXT_X = PAD + 42;
 
 	private final Client client;
 	private final Supplier<GatherState> state;
@@ -87,7 +91,7 @@ final class GatherBoxOverlay extends Overlay
 		}
 	}
 
-	/** The box's lines for a state: one per material still missing, then the slots and the tools. */
+	/** The box's lines for a state: one per material still missing, then the tools and the slots. */
 	static List<Line> lines(GatherState s)
 	{
 		final List<Line> out = new ArrayList<>();
@@ -99,6 +103,10 @@ final class GatherBoxOverlay extends Overlay
 			}
 			out.add(new Line(r.itemId, "x" + Materials.amount(r.missing()), where(r), r.lacking() > 0 ? RED
 				: r.unnote() > 0 ? AMBER : HINT));
+		}
+		for (Gather.Tool t : s.gather.missingTools())
+		{
+			out.add(new Line(t.itemId, t.name(), t.words(), t.banked ? HINT : AMBER));
 		}
 		if (s.gather.slotsShort() > 0)
 		{
@@ -148,7 +156,7 @@ final class GatherBoxOverlay extends Overlay
 		}
 		final List<Line> lines = lines(s);
 		final int width = width(graphics, lines);
-		final int height = height(lines, s);
+		final int height = height(lines);
 		if (getPreferredLocation() == null)
 		{
 			// Not dragged: the default place. RuneLite has moved the drawing to where the box was last frame; move it
@@ -195,9 +203,14 @@ final class GatherBoxOverlay extends Overlay
 		return last;
 	}
 
-	static int height(List<Line> lines, GatherState s)
+	static int height(List<Line> lines)
 	{
-		return PAD + 16 + 13 + (lines.isEmpty() ? 4 : lines.size() * ROW + 2) + (s.facility ? 13 : 0) + PAD;
+		return PAD + 16 + 13 + (lines.isEmpty() ? 4 : lines.stream().mapToInt(GatherBoxOverlay::row).sum() + 2) + PAD;
+	}
+
+	private static int row(Line line)
+	{
+		return line.itemId >= 0 ? ROW : WORDS_ROW;
 	}
 
 	/** Paints the box at (x, y). Package-visible so its look can be rendered off-client. */
@@ -228,25 +241,23 @@ final class GatherBoxOverlay extends Overlay
 		for (Line line : lines)
 		{
 			int tx = x + PAD + 2;
+			int base = yy + 12;
 			if (line.itemId >= 0)
 			{
 				final Image picture = pictures.apply(line.itemId);
 				if (picture != null)
 				{
-					graphics.drawImage(picture, x + PAD, yy, 27, 24, null);
+					graphics.drawImage(picture, x + PAD, yy, null);
 				}
 				tx = x + TEXT_X;
+				base = yy + 15;
 			}
-			shadow(graphics, line.text, plain, line.itemId >= 0 ? BODY : line.noteColour, tx, yy + 12);
+			shadow(graphics, line.text, plain, line.itemId >= 0 ? BODY : line.noteColour, tx, base);
 			if (!line.note.isEmpty())
 			{
-				shadow(graphics, fit(graphics, line.note, small, width - TEXT_X - PAD), small, line.noteColour, tx, yy + 23);
+				shadow(graphics, fit(graphics, line.note, small, width - TEXT_X - PAD), small, line.noteColour, tx, base + 11);
 			}
-			yy += ROW;
-		}
-		if (s.facility)
-		{
-			shadow(graphics, "+ a saw and a hammer", small, HINT, x + PAD + 2, y + height - PAD - 2);
+			yy += row(line);
 		}
 	}
 

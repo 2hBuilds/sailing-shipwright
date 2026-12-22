@@ -46,8 +46,6 @@ public class SailingShipwrightPanel extends PluginPanel
 	static final String RESET_TEXT = "Reset to default";
 	static final String OK_TEXT = "OK";
 
-	/** The biggest text size the setting takes, in percent. */
-	static final int MAX_PERCENT = 200;
 	/** The panel's side padding, in px: 225 - 2 x 6 = 213, the standard content width. */
 	private static final int PADDING = 6;
 	/** The settings icon's size, in px. */
@@ -93,6 +91,9 @@ public class SailingShipwrightPanel extends PluginPanel
 		this.view = new ShipwrightView(LinkBrowser::browse, gatherClick);
 		view.setDrawingsHidden(config.hideDrawings());
 		view.onDrawingsToggle(hidden -> write.accept(SailingShipwrightConfig.HIDE_DRAWINGS, hidden));
+		view.setBuiltKept(config.builtOpenSuggested(), config.builtOpenAll());
+		view.onBuiltToggle((all, unfolded) -> write.accept(
+			all ? SailingShipwrightConfig.BUILT_OPEN_ALL : SailingShipwrightConfig.BUILT_OPEN_SUGGESTED, unfolded));
 		view.setListAll(config.listAll());
 		view.onListAllToggle(all -> write.accept(SailingShipwrightConfig.LIST_ALL, all));
 
@@ -118,7 +119,7 @@ public class SailingShipwrightPanel extends PluginPanel
 	/** Sets the text size, in percent (Swing thread). */
 	void setTextSize(int percent)
 	{
-		final float z = Math.max(75, Math.min(MAX_PERCENT, percent)) / 100f;
+		final float z = percent / 100f;
 		header.zoom = z;
 		placePair();
 		header.revalidate();
@@ -136,6 +137,12 @@ public class SailingShipwrightPanel extends PluginPanel
 	void setListAll(boolean all)
 	{
 		view.setListAll(all);
+	}
+
+	/** Folds or opens the built rows as they were last left in each mode, from the stored settings (Swing thread). */
+	void setBuiltKept(boolean suggested, boolean all)
+	{
+		view.setBuiltKept(suggested, all);
 	}
 
 	/** Shows a new model (Swing thread). */
@@ -481,9 +488,6 @@ public class SailingShipwrightPanel extends PluginPanel
 		return popup;
 	}
 
-	/** The text sizes the menu offers, in percent; the setting itself takes any value from 75 to 200. */
-	private static final int[] SIZES = {75, 90, 100, 110, 125, 140, 150, 175, 200};
-
 	private boolean read(String key)
 	{
 		switch (key)
@@ -525,15 +529,15 @@ public class SailingShipwrightPanel extends PluginPanel
 		popup.add(item);
 	}
 
-	/** "Text size: 125 %", a submenu with one choice per size. */
+	/** "Text size: 175 %", a submenu with one choice per size. */
 	private JMenu sizeMenu()
 	{
 		sizeMenu = new JMenu();
 		sizeMenu.setFont(FontManager.getDefaultFont().deriveFont(12f));
 		final ButtonGroup group = new ButtonGroup();
-		for (int size : SIZES)
+		for (SailingShipwrightConfig.TextSize size : SailingShipwrightConfig.TextSize.values())
 		{
-			final JRadioButtonMenuItem item = new JRadioButtonMenuItem(size + " %")
+			final JRadioButtonMenuItem item = new JRadioButtonMenuItem(size.percent + " %")
 			{
 				@Override
 				protected void processMouseEvent(MouseEvent e)
@@ -548,7 +552,7 @@ public class SailingShipwrightPanel extends PluginPanel
 			item.addActionListener(e ->
 			{
 				write.accept(SailingShipwrightConfig.TEXT_SIZE, size);
-				sizeMenu.setText(sizeTitle(size));
+				sizeMenu.setText(sizeTitle(size.percent));
 			});
 			group.add(item);
 			sizes.add(item);
@@ -626,11 +630,11 @@ public class SailingShipwrightPanel extends PluginPanel
 		{
 			e.getValue().setSelected(read(e.getKey()));
 		}
-		final int size = config.textSize();
-		sizeMenu.setText(sizeTitle(size));
-		for (int i = 0; i < SIZES.length; i++)
+		final SailingShipwrightConfig.TextSize size = config.textSize();
+		sizeMenu.setText(sizeTitle(size.percent));
+		for (int i = 0; i < sizes.size(); i++)
 		{
-			sizes.get(i).setSelected(SIZES[i] == size);
+			sizes.get(i).setSelected(SailingShipwrightConfig.TextSize.values()[i] == size);
 		}
 		final SailingShipwrightConfig.SidebarIcon icon = config.sidebarIcon();
 		for (int i = 0; i < iconChoices.size(); i++)

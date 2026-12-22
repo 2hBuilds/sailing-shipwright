@@ -42,7 +42,6 @@ public class SailingShipwrightPluginFlowTest
 	private SailingShipwrightPlugin plugin;
 	private SailingShipwrightConfig.SidebarIcon chosen = SailingShipwrightConfig.SidebarIcon.BOAT_AND_COIN;
 	private ConfigManager configManager;
-	private boolean movedTo175;
 
 	@Before
 	public void setUp()
@@ -84,35 +83,65 @@ public class SailingShipwrightPluginFlowTest
 				{
 					return chosen;
 				}
-
-				@Override
-				public boolean textSizeSetTo175()
-				{
-					return movedTo175;
-				}
 			});
 		}).injectMembers(plugin);
 	}
 
-	@Test
-	public void theFirstStartOfThisVersionSetsTheTextSizeTo175AndMarksItDone()
+	/** What an earlier version left: its number under "textSize" and, from 1.3.1 on, the mark "textSizeSetTo175". */
+	private void saved(String size, String mark)
 	{
-		movedTo175 = false;
+		Mockito.when(configManager.getConfiguration(SailingShipwrightConfig.GROUP, "textSize")).thenReturn(size);
+		Mockito.when(configManager.getConfiguration(SailingShipwrightConfig.GROUP, "textSizeSetTo175")).thenReturn(mark);
+	}
+
+	/** Starts the plugin and checks the old size became {@code expected} and both old keys are gone. */
+	private void assertMovedTo(SailingShipwrightConfig.TextSize expected)
+	{
 		plugin.startUp();
-		verify(configManager).setConfiguration(SailingShipwrightConfig.GROUP, SailingShipwrightConfig.TEXT_SIZE, (Object) 175);
-		verify(configManager).setConfiguration(SailingShipwrightConfig.GROUP, SailingShipwrightConfig.TEXT_SIZE_SET, (Object) true);
+		verify(configManager).setConfiguration(SailingShipwrightConfig.GROUP, SailingShipwrightConfig.TEXT_SIZE,
+			(Object) expected);
+		verify(configManager).unsetConfiguration(SailingShipwrightConfig.GROUP, "textSize");
+		verify(configManager).unsetConfiguration(SailingShipwrightConfig.GROUP, "textSizeSetTo175");
 		plugin.shutDown();
 	}
 
 	@Test
-	public void onceMarkedTheTextSizeIsLeftAsThePlayerSetIt()
+	public void aSmallSizeThePlayerChoseMovesToTheSmallestOfTheThree()
 	{
-		movedTo175 = true;
+		saved("125", "true");
+		assertMovedTo(SailingShipwrightConfig.TextSize.P150);
+	}
+
+	@Test
+	public void aSizeThePlayerChoseMovesToTheNearestOfTheThree()
+	{
+		saved("180", "true");
+		assertMovedTo(SailingShipwrightConfig.TextSize.P175);
+	}
+
+	@Test
+	public void anUnmarkedSizeIsTheOldDefaultAndMovesTo175()
+	{
+		saved("150", null);
+		assertMovedTo(SailingShipwrightConfig.TextSize.P175);
+	}
+
+	@Test
+	public void aSavedSizeThatIsNoNumberMovesTo175()
+	{
+		saved("abc", "true");
+		assertMovedTo(SailingShipwrightConfig.TextSize.P175);
+	}
+
+	@Test
+	public void withNoOldSizeNothingIsWrittenOrDropped()
+	{
+		saved(null, null);
 		plugin.startUp();
 		verify(configManager, Mockito.never()).setConfiguration(Mockito.eq(SailingShipwrightConfig.GROUP),
 			Mockito.eq(SailingShipwrightConfig.TEXT_SIZE), Mockito.<Object>any());
-		verify(configManager, Mockito.never()).setConfiguration(Mockito.eq(SailingShipwrightConfig.GROUP),
-			Mockito.eq(SailingShipwrightConfig.TEXT_SIZE_SET), Mockito.<Object>any());
+		verify(configManager, Mockito.never()).unsetConfiguration(Mockito.eq(SailingShipwrightConfig.GROUP),
+			Mockito.anyString());
 		plugin.shutDown();
 	}
 

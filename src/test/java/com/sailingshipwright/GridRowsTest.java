@@ -167,7 +167,7 @@ public class GridRowsTest
 	@Test
 	public void g1TheDefaultIs175PercentInTheSettingAndInThePanel()
 	{
-		assertEquals(175, new SailingShipwrightConfig()
+		assertEquals(SailingShipwrightConfig.TextSize.P175, new SailingShipwrightConfig()
 		{
 		}.textSize());
 		assertEquals(1.75f, ShipwrightView.DEFAULT_ZOOM, 0f);

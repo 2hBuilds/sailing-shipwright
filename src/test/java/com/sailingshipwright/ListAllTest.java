@@ -182,7 +182,7 @@ public class ListAllTest
 	{
 		final PanelModel m = model(true);
 		final PanelModel.BoatView skiff = boat(m, Boat.SKIFF);
-		for (float zoom : new float[]{1.0f, 1.25f, 1.5f, 1.75f, 2.0f})
+		for (float zoom : new float[]{1.5f, 1.75f, 2.0f})
 		{
 			for (boolean all : new boolean[]{false, true})
 			{
@@ -244,7 +244,7 @@ public class ListAllTest
 	public void noShortLineEndsOnAWordThatCannotEndAPhraseAtAnyTextSize()
 	{
 		final PanelModel m = model(true);
-		for (float zoom : new float[]{1.0f, 1.25f, 1.5f, 1.75f, 2.0f})
+		for (float zoom : new float[]{1.5f, 1.75f, 2.0f})
 		{
 			for (PanelModel.BoatView v : m.boats)
 			{
@@ -266,7 +266,7 @@ public class ListAllTest
 	{
 		final PanelModel m = model(true);
 		final PanelModel.BoatView skiff = boat(m, Boat.SKIFF);
-		for (float zoom : new float[]{1.0f, 1.75f, 2.0f})
+		for (float zoom : new float[]{1.5f, 1.75f, 2.0f})
 		{
 			final Ink ink = paintAll(m, skiff, zoom, true);
 			final List<float[]> tops = new ArrayList<>();
@@ -310,6 +310,11 @@ public class ListAllTest
 
 		Window(PanelModel model, int height, boolean all)
 		{
+			this(model, height, all, false, true);
+		}
+
+		Window(PanelModel model, int height, boolean all, boolean openSuggested, boolean openAll)
+		{
 			this.height = height;
 			panel = new SailingShipwrightPanel(() ->
 			{
@@ -319,6 +324,18 @@ public class ListAllTest
 				public boolean listAll()
 				{
 					return all;
+				}
+
+				@Override
+				public boolean builtOpenSuggested()
+				{
+					return openSuggested;
+				}
+
+				@Override
+				public boolean builtOpenAll()
+				{
+					return openAll;
 				}
 			}, (key, value) -> written.add(new Object[]{key, value}), k ->
 			{
@@ -408,6 +425,10 @@ public class ListAllTest
 			w.layout();
 		});
 		assertFalse(w.panel.view().builtUnfolded());
+		assertEquals("how the line was left is stored for All", 1, w.written.size());
+		assertEquals(SailingShipwrightConfig.BUILT_OPEN_ALL, w.written.get(0)[0]);
+		assertEquals(Boolean.FALSE, w.written.get(0)[1]);
+		w.written.clear();
 		// The switch's cells are buttons with tips; a press on "Suggested" while All is in force flips it back and writes it.
 		onSwing(() -> w.panel.view().setListAll(true));
 		final Ink.Region toSuggested = tipRegion(w, BuildList.TIP_SUGGESTED);
@@ -428,8 +449,30 @@ public class ListAllTest
 			toAll.click.run();
 			w.layout();
 		});
-		assertTrue(w.panel.view().builtUnfolded());
+		assertFalse("All is as the player left it", w.panel.view().builtUnfolded());
 		assertEquals(Boolean.TRUE, w.written.get(1)[1]);
+	}
+
+	@Test
+	public void aNewPanelStartsWithTheFoldAsItWasLeftInEachMode() throws InterruptedException
+	{
+		final Window[] made = new Window[2];
+		onSwing(() ->
+		{
+			made[0] = new Window(model(true), 733, false, true, false);
+			made[1] = new Window(model(true), 733, true, true, false);
+		});
+		assertTrue("left open in Suggested", made[0].panel.view().builtUnfolded());
+		assertFalse("left folded in All", made[1].panel.view().builtUnfolded());
+		// "Reset to default" puts the stored choices back, and the panel follows.
+		onSwing(() ->
+		{
+			made[0].panel.setBuiltKept(false, true);
+			made[1].panel.setBuiltKept(false, true);
+		});
+		assertFalse(made[0].panel.view().builtUnfolded());
+		assertTrue(made[1].panel.view().builtUnfolded());
+		assertTrue("following the settings writes nothing", made[0].written.isEmpty() && made[1].written.isEmpty());
 	}
 
 	@Test

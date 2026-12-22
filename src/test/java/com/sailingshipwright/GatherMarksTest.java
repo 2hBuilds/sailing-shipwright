@@ -6,6 +6,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
@@ -40,17 +41,17 @@ public class GatherMarksTest
 		final int[] bankIds = {FakeGameData.ADAMANTITE_NAILS, FakeGameData.SWAMP_TAR};
 		final int[] bankQty = {400, 2072};
 		return Gather.of(HULL, 1, new Holdings(Holdings.count(game, bankIds, bankQty), Holdings.count(game, invIds, invQty),
-			Holdings.countNoted(game, invIds, invQty), freeSlots, true, 0L, true), game::itemName, game::stackable);
+			Holdings.countNoted(game, invIds, invQty), Collections.emptyMap(), freeSlots, true, 0L, true), game::itemName, game::stackable, false);
 	}
 
 	private static GatherItemsOverlay.Mark bank(Gather g, int item, int quantity)
 	{
-		return GatherItemsOverlay.mark(g, g.row(item), false, true, quantity, false);
+		return GatherItemsOverlay.mark(g, item, true, quantity, false);
 	}
 
 	private static GatherItemsOverlay.Mark carried(Gather g, int item, boolean note)
 	{
-		return GatherItemsOverlay.mark(g, g.row(item), GatherItemsOverlay.tool(item), false, 1, note);
+		return GatherItemsOverlay.mark(g, item, false, 1, note);
 	}
 
 	@Test
@@ -124,18 +125,18 @@ public class GatherMarksTest
 	@Test
 	public void m7ASawOrAHammerIsATool()
 	{
-		assertTrue(GatherItemsOverlay.tool(ItemID.POH_SAW));
-		assertTrue(GatherItemsOverlay.tool(ItemID.EYEGLO_CRYSTAL_SAW));
-		assertTrue(GatherItemsOverlay.tool(ItemID.WEARABLE_SAW));
-		assertTrue(GatherItemsOverlay.tool(ItemID.HAMMER));
-		assertTrue(GatherItemsOverlay.tool(ItemID.IMCANDO_HAMMER));
-		assertFalse(GatherItemsOverlay.tool(ItemID.PLANK_SACK));
+		assertTrue(Tools.is(ItemID.POH_SAW));
+		assertTrue(Tools.is(ItemID.EYEGLO_CRYSTAL_SAW));
+		assertTrue(Tools.is(ItemID.WEARABLE_SAW));
+		assertTrue(Tools.is(ItemID.HAMMER));
+		assertTrue(Tools.is(ItemID.IMCANDO_HAMMER));
+		assertFalse(Tools.is(ItemID.PLANK_SACK));
 	}
 
 	@Test
 	public void m8TheMissingBoxListsWhatIsNotCarriedAndWhereItIs()
 	{
-		final GatherState s = new GatherState("k", "Camphor hull", gather(16), false);
+		final GatherState s = new GatherState("k", "Camphor hull", gather(16));
 		final List<GatherBoxOverlay.Line> lines = GatherBoxOverlay.lines(s);
 		assertEquals("nails, tar and lead bars; the hull parts are carried", 3, lines.size());
 		assertEquals(FakeGameData.ADAMANTITE_NAILS, lines.get(0).itemId);
@@ -156,8 +157,8 @@ public class GatherMarksTest
 		final int[] bankIds = {FakeGameData.ADAMANTITE_NAILS, FakeGameData.CAMPHOR_HULL_PARTS};
 		final int[] bankQty = {400, 9};
 		final Gather g = Gather.of(needs, 1, new Holdings(Holdings.count(game, bankIds, bankQty), Holdings.count(game, invIds, invQty),
-			Holdings.countNoted(game, invIds, invQty), 1, true, 0L, true), game::itemName, game::stackable);
-		final List<GatherBoxOverlay.Line> lines = GatherBoxOverlay.lines(new GatherState("k", "Part", g, true));
+			Holdings.countNoted(game, invIds, invQty), Collections.emptyMap(), 1, true, 0L, true), game::itemName, game::stackable, false);
+		final List<GatherBoxOverlay.Line> lines = GatherBoxOverlay.lines(new GatherState("k", "Part", g));
 		assertEquals("x480", lines.get(0).text);
 		assertEquals("600 needed, 520 owned: the bank cannot cover it", "bank has 400, 80 short", lines.get(0).note);
 		assertEquals("x2", lines.get(1).text);
@@ -241,7 +242,7 @@ public class GatherMarksTest
 		Mockito.when(client.getCanvasWidth()).thenReturn(1600);
 		Mockito.when(client.getCanvasHeight()).thenReturn(1000);
 		Mockito.when(client.getWidget(InterfaceID.Inventory.ITEMS)).thenReturn(inventory);
-		final GatherState[] lit = {new GatherState("k", "Camphor hull", gather(16), false)};
+		final GatherState[] lit = {new GatherState("k", "Camphor hull", gather(16))};
 		final boolean[] bank = {false};
 		final GatherBoxOverlay overlay = new GatherBoxOverlay(client, () -> lit[0], () -> bank[0], game::itemImage);
 		assertEquals(OverlayPosition.DYNAMIC, overlay.getPosition());
@@ -252,9 +253,9 @@ public class GatherMarksTest
 		BufferedImage canvas = new BufferedImage(1600, 1000, BufferedImage.TYPE_INT_ARGB);
 		frame(overlay, canvas);
 		final Rectangle home = new Rectangle(overlay.getBounds());
-		assertEquals(1300 - 150 - 10, home.x);
+		assertEquals(1300 - GatherBoxOverlay.WIDTH - 10, home.x);
 		assertEquals("bottoms level", 700 + 260, home.y + home.height);
-		assertEquals(150, home.width);
+		assertEquals(GatherBoxOverlay.WIDTH, home.width);
 		assertTrue(painted(canvas, home.x + 3, home.y + 3));
 		assertFalse("nothing at the corner", painted(canvas, 3, 3));
 
@@ -325,19 +326,56 @@ public class GatherMarksTest
 		for (Gather.Row r : new Gather.Row[]{row(5, 0, 5, 0), row(6, 0, 5, 3), row(6, 0, 5, 0), row(28, 0, 14, 9),
 			row(600, 120, 0, 400), row(2500, 0, 0, 2072), row(6, 2, 0, 0), row(6, 2, 0, 9)})
 		{
-			final GatherState s = new GatherState("k", "Part", new Gather(Arrays.asList(r), 20), false);
+			final GatherState s = new GatherState("k", "Part", new Gather(Arrays.asList(r), Collections.emptyList(), 20));
 			final List<GatherBoxOverlay.Line> lines = GatherBoxOverlay.lines(s);
 			final int width = GatherBoxOverlay.width(g, lines);
 			assertTrue(width >= GatherBoxOverlay.WIDTH && width <= GatherBoxOverlay.WIDEST);
 			final String words = lines.get(0).note;
-			// 38 px in for the picture, 6 px of edge on the right.
-			assertTrue(words + " is " + small.stringWidth(words) + " wide, the box " + width, small.stringWidth(words) <= width - 38 - 6);
+			// 48 px in for the picture, 6 px of edge on the right.
+			assertTrue(words + " is " + small.stringWidth(words) + " wide, the box " + width, small.stringWidth(words) <= width - 48 - 6);
 		}
 		// Short words keep the usual width.
 		final List<GatherBoxOverlay.Line> usual = GatherBoxOverlay.lines(new GatherState("k", "Part",
-			new Gather(Arrays.asList(row(6, 2, 0, 9)), 20), false));
+			new Gather(Arrays.asList(row(6, 2, 0, 9)), Collections.emptyList(), 20)));
 		assertEquals(GatherBoxOverlay.WIDTH, GatherBoxOverlay.width(g, usual));
 		g.dispose();
+	}
+
+	/**
+	 * The user, 2026-12-21: the box's pictures looked "kind of off" beside the bank's. They were shrunk to 27 x 24, which
+	 * drops whole rows of pixels; each is now drawn as the game made it, 36 x 32, one under the other.
+	 */
+	@Test
+	public void m17ThePicturesAreDrawnAtTheirOwnSizeAndDoNotOverlap()
+	{
+		final BufferedImage picture = new BufferedImage(36, 32, BufferedImage.TYPE_INT_RGB);
+		for (int py = 0; py < 32; py++)
+		{
+			for (int px = 0; px < 36; px++)
+			{
+				picture.setRGB(px, py, 0xff000000 | px * 7 << 16 | py * 8 << 8 | 200);
+			}
+		}
+		final GatherState s = new GatherState("k", "Part",
+			new Gather(Arrays.asList(row(6, 2, 0, 9), row(6, 2, 0, 0)), Collections.emptyList(), 0));
+		final List<GatherBoxOverlay.Line> lines = GatherBoxOverlay.lines(s);
+		assertEquals("two materials and the slots", 3, lines.size());
+		final BufferedImage canvas = new BufferedImage(GatherBoxOverlay.WIDEST, GatherBoxOverlay.height(lines), BufferedImage.TYPE_INT_ARGB);
+		final Graphics2D g = canvas.createGraphics();
+		new GatherBoxOverlay(null, () -> s, () -> false, id -> picture)
+			.paint(g, s, lines, 0, 0, GatherBoxOverlay.width(g, lines), canvas.getHeight());
+		g.dispose();
+		for (int line = 0; line < 2; line++)
+		{
+			for (int py = 0; py < 32; py++)
+			{
+				for (int px = 0; px < 36; px++)
+				{
+					assertEquals("line " + line + ", pixel " + px + "," + py, picture.getRGB(px, py),
+						canvas.getRGB(6 + px, 37 + 34 * line + py));
+				}
+			}
+		}
 	}
 
 	@Test
@@ -347,8 +385,9 @@ public class GatherMarksTest
 		final int[] invQty = {300};
 		final Gather g = Gather.of(Arrays.asList(new Part.Need(FakeGameData.ADAMANTITE_NAILS, 300)), 1,
 			new Holdings(Holdings.count(game, new int[0], new int[0]), Holdings.count(game, invIds, invQty),
-				Holdings.countNoted(game, invIds, invQty), 27, true, 0L, true), game::itemName, game::stackable);
+				Holdings.countNoted(game, invIds, invQty), Collections.emptyMap(), 27, true, 0L, true), game::itemName,
+			game::stackable, false);
 		assertTrue(g.ready());
-		assertTrue(GatherBoxOverlay.lines(new GatherState("k", "Part", g, false)).isEmpty());
+		assertTrue(GatherBoxOverlay.lines(new GatherState("k", "Part", g)).isEmpty());
 	}
 }

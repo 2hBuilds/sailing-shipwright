@@ -55,17 +55,17 @@ import static org.mockito.ArgumentMatchers.eq;
  */
 public class GameFlowTest
 {
-	private FakeGameData game;
+	FakeGameData game;
 	private Client client;
-	private SailingShipwrightPlugin plugin;
+	SailingShipwrightPlugin plugin;
 	private final Map<String, String> profile = new HashMap<>();
 	private ItemContainer inventory;
 	private ShipwrightView view;
 	/** The bank's window; null while the bank is closed. */
 	private Widget bankWindow;
 	private boolean filterBank = true;
-	private BankTagsService bankTags;
-	private TagManager tagManager;
+	BankTagsService bankTags;
+	TagManager tagManager;
 	private OverlayManager overlays;
 
 	@Before
@@ -151,7 +151,7 @@ public class GameFlowTest
 	 * Lets the panel catch up: the plugin hands it each model on the Swing thread, and the panel may answer (it puts
 	 * the inventory check out when its card is no longer the one shown). Nothing runs beside the test after this.
 	 */
-	private void settle()
+	void settle()
 	{
 		onPanel(() ->
 		{
@@ -193,20 +193,20 @@ public class GameFlowTest
 	}
 
 	/** Opens a part's row in the panel ("U:A"), as a click on its callout does. */
-	private void show(String selection)
+	void show(String selection)
 	{
 		settle();
 		onPanel(() -> view.select(selection));
 	}
 
 	/** A click on a card's box button. */
-	private void toggle(String key)
+	void toggle(String key)
 	{
 		plugin.toggleGather(key);
 		settle();
 	}
 
-	private void state(GameState s)
+	void state(GameState s)
 	{
 		Mockito.when(client.getGameState()).thenReturn(s);
 		final GameStateChanged e = new GameStateChanged();
@@ -224,14 +224,14 @@ public class GameFlowTest
 		plugin.onVarbitChanged(e);
 	}
 
-	private PanelModel tick()
+	PanelModel tick()
 	{
 		plugin.onGameTick(new GameTick());
 		settle();
 		return plugin.lastModel();
 	}
 
-	private static ItemContainer container(int... idQty)
+	static ItemContainer container(int... idQty)
 	{
 		final Item[] items = new Item[idQty.length / 2];
 		for (int i = 0; i < items.length; i++)
@@ -386,14 +386,14 @@ public class GameFlowTest
 	}
 
 	/** The key of that cannon's check, its row opened in the panel as it is when the button is clicked. */
-	private String cannonKey(PanelModel m)
+	String cannonKey(PanelModel m)
 	{
 		final Recommend.Row row = cannonRow(m);
 		show("U:" + row.tag);
 		return row.gatherKey;
 	}
 
-	private void openBank(int... idQty)
+	void openBank(int... idQty)
 	{
 		bankWindow = Mockito.mock(Widget.class);
 		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.BANK, container(idQty)));
@@ -413,7 +413,7 @@ public class GameFlowTest
 		toggle(key);
 		assertEquals(key, plugin.lastModel().gather.key);
 		assertEquals("Adamant cannon", plugin.gatherState().partName);
-		assertTrue("a cannon is a facility: a saw and a hammer too", plugin.gatherState().facility);
+		assertEquals("a cannon is a facility: a saw and a hammer too", 2, plugin.gatherState().gather.tools.size());
 		assertEquals(3, plugin.gatherState().gather.rows.size());
 
 		toggle(key);

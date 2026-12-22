@@ -309,7 +309,7 @@ public class BuildListTest
 	/**
 	 * The words under the tier dots of the sloop's hull (seven tiers), opened: "✓ mahogany" for the built one, the best
 	 * buildable one by its name, a level for each locked one, nothing for a buildable tier that would be skipped; and
-	 * no two of them overlap, at 100, 125 and 150 % text.
+	 * no two of them overlap, at 150, 175 and 200 % text.
 	 */
 	@Test
 	public void t12cTheTierDotsNameTheBuiltAndTheBestAndKeepClearOfEachOther()
@@ -321,7 +321,7 @@ public class BuildListTest
 			final Recommend.Row hull = sloop.road.now.stream().filter(r -> r.upgrade != null && r.upgrade.tag.equals(Slot.HULL.letter))
 				.findFirst().orElseThrow(AssertionError::new);
 			assertEquals("a hull has seven tiers", 7, hull.upgrade.tiers.size());
-			for (float zoom : new float[]{1f, 1.25f, 1.5f, 1.75f, 2f})
+			for (float zoom : new float[]{1.5f, 1.75f, 2f})
 			{
 				final BufferedImage img = new BufferedImage(Math.round(150 * 1.5f), 4600, BufferedImage.TYPE_INT_ARGB);
 				final Graphics2D g = img.createGraphics();
@@ -569,7 +569,7 @@ public class BuildListTest
 	}
 
 	@Test
-	public void t14AModelUpdateKeepsTheOpenRowAndTheFoldAndAnotherBoatResetsThem()
+	public void t14AModelUpdateKeepsTheOpenRowAndAnotherBoatClosesItButKeepsTheFold()
 	{
 		final PanelModel m = model();
 		final Window w = new Window(m, 733);
@@ -590,10 +590,11 @@ public class BuildListTest
 
 		w.view().selectBoat(2);
 		w.layout();
+		assertTrue("the fold is left the same way on another boat", w.view().builtUnfolded());
 		w.view().selectBoat(1);
 		w.layout();
 		assertNull("another boat and back: nothing is open", w.view().openRowId());
-		assertFalse("and the built rows are folded again", w.view().builtUnfolded());
+		assertTrue("and the built rows are as the player left them", w.view().builtUnfolded());
 	}
 
 	@Test
@@ -811,7 +812,7 @@ public class BuildListTest
 		for (Levels levels : new Levels[]{new Levels(1, 1), new Levels(50, 45), new Levels(70, 65), new Levels(99, 99)})
 		{
 			final PanelModel m = model(levels.sailing, levels.construction);
-			for (float zoom : new float[]{1f, 1.25f, 1.5f, 1.75f, 2f})
+			for (float zoom : new float[]{1.5f, 1.75f, 2f})
 			{
 				final int w = Math.round(225 / zoom);
 				for (PanelModel.BoatView v : m.boats)

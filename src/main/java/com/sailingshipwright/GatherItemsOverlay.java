@@ -7,7 +7,6 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.function.Supplier;
 import net.runelite.api.gameval.InterfaceID;
-import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.WidgetItem;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.FontManager;
@@ -16,9 +15,10 @@ import net.runelite.client.ui.overlay.WidgetItemOverlay;
 /**
  * What the lit box button draws on items, in the look of 2h Inventory Setups Quick Check, for as long as the button
  * is lit. In the bank: on each of the part's materials, how many still to take out, in bold orange at the item's
- * bottom-right. In the inventory: a green outline on a material carried in full, an orange one on a material still
- * short, an amber outline and "N" on a material carried as a note (un-note it), and a red outline on things that
- * are not part of the build when the build needs their room.
+ * bottom-right, and a "1" on the saw or hammer a facility still lacks. In the inventory: a green outline on a
+ * material carried in full, an orange one on a material still short, an amber outline and "N" on a material carried
+ * as a note (un-note it), and a red outline on things that are not part of the build when the build needs their
+ * room.
  */
 final class GatherItemsOverlay extends WidgetItemOverlay
 {
@@ -71,7 +71,7 @@ final class GatherItemsOverlay extends WidgetItemOverlay
 		// The bank's own item grid, not the inventory beside it.
 		final boolean inBank = widget == InterfaceID.Bankmain.ITEMS;
 		final boolean note = !inBank && itemManager.getItemComposition(itemId).getNote() != -1;
-		final Mark mark = mark(s.gather, s.gather.row(item), tool(item), inBank, widgetItem.getQuantity(), note);
+		final Mark mark = mark(s.gather, item, inBank, widgetItem.getQuantity(), note);
 		if (mark == null)
 		{
 			return;
@@ -90,46 +90,30 @@ final class GatherItemsOverlay extends WidgetItemOverlay
 	/**
 	 * The mark for one item, or null for none.
 	 *
-	 * @param row      the material's row of the check; null when the item is not one of the part's materials
-	 * @param tool     the item is a saw or a hammer
+	 * @param item     the item, by its canonical id
 	 * @param inBank   the item sits in the bank's own grid (not the inventory beside it)
 	 * @param quantity how many the slot holds (0 for a bank placeholder)
 	 * @param note     the inventory item is a bank note
 	 */
-	static Mark mark(Gather gather, Gather.Row row, boolean tool, boolean inBank, int quantity, boolean note)
+	static Mark mark(Gather gather, int item, boolean inBank, int quantity, boolean note)
 	{
+		final Gather.Row row = gather.row(item);
 		if (inBank)
 		{
-			return row != null && row.take() > 0 && quantity > 0
-				? new Mark(String.valueOf(row.take()), ORANGE, false) : null;
+			final int take = row != null ? row.take()
+				: gather.missingTools().stream().anyMatch(t -> t.banked && t.itemId == item) ? 1 : 0;
+			return take > 0 && quantity > 0 ? new Mark(String.valueOf(take), ORANGE, false) : null;
 		}
 		if (row == null)
 		{
 			// Not part of the build: worth putting away only when the build needs the room.
-			return gather.slotsShort() > 0 && !tool ? new Mark("", RED, true) : null;
+			return gather.slotsShort() > 0 && !Tools.is(item) ? new Mark("", RED, true) : null;
 		}
 		if (note)
 		{
 			return row.unnote() > 0 ? new Mark("N", AMBER, true) : null;
 		}
 		return new Mark("", row.ok() ? GREEN : ORANGE, true);
-	}
-
-	/** Whether an item is a saw or a hammer: a facility is built with them, so they are never "in the way". */
-	static boolean tool(int itemId)
-	{
-		switch (itemId)
-		{
-			case ItemID.POH_SAW:
-			case ItemID.EYEGLO_CRYSTAL_SAW:
-			case ItemID.WEARABLE_SAW:
-			case ItemID.HAMMER:
-			case ItemID.IMCANDO_HAMMER:
-			case ItemID.IMCANDO_HAMMER_OFFHAND:
-				return true;
-			default:
-				return false;
-		}
 	}
 
 	/** {@code text} at the item's bottom-right corner, bold with a black edge. */

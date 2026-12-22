@@ -109,19 +109,21 @@ public class PanelFrameTest
 		assertEquals("175 % is the default zoom", 1.75f, ShipwrightView.DEFAULT_ZOOM, 0f);
 		final SailingShipwrightPanel panel = panel(model(3), new ArrayList<>());
 		final int atDefault = cellWidth(panel);
-		panel.setTextSize(100);
-		final int small = cellWidth(panel);
-		panel.setTextSize(125);
-		final int middle = cellWidth(panel);
 		panel.setTextSize(150);
-		final int large = cellWidth(panel);
-		assertTrue("smaller text lays out in more units: " + small + " " + middle + " " + large, small > middle && middle > large);
+		final int small = cellWidth(panel);
+		panel.setTextSize(175);
+		final int middle = cellWidth(panel);
+		assertTrue("smaller text lays out in more units: " + small + " " + middle, small > middle);
+		panel.setTextSize(200);
+		final ShipwrightView view = panel.view();
+		assertTrue("200 % is a zoom of 2.0", cellWidth(panel) == column(view.getWidth(), 2f, 1)
+			|| cellWidth(panel) == column(view.getWidth(), 2f, 2));
 		panel.setTextSize(175);
 		assertEquals("a panel nobody touched is at 175 %", cellWidth(panel), atDefault);
 	}
 
 	@Test
-	public void t1bTheTextSizeGoesUpToTwoHundredAndNoFurther()
+	public void t1bAtTwoHundredTheZoomIsTwo()
 	{
 		final SailingShipwrightPanel panel = panel(model(3), new ArrayList<>());
 		final int width = panel.view().getWidth();
@@ -130,14 +132,8 @@ public class PanelFrameTest
 		// The stats ledger at 200 %: one column or two, each its share of the page's width in layout units (the page is
 		// about width / 2.0 units wide when the zoom is 2.0).
 		assertTrue("a zoom of 2.0 at 200 %: " + at200, at200 == column(width, 2f, 1) || at200 == column(width, 2f, 2));
-		panel.setTextSize(250);
-		assertEquals("250 % is held at 200 %", at200, cellWidth(panel));
-		panel.setTextSize(1000);
-		assertEquals(at200, cellWidth(panel));
 		panel.setTextSize(150);
 		assertEquals("and back to 150 % is 150 %", column(width, 1.5f, 2), cellWidth(panel));
-		panel.setTextSize(50);
-		assertEquals("the smallest is 75 %", column(width, 0.75f, 2), cellWidth(panel));
 	}
 
 	/** A stats line's width in layout units: the page's width at {@code zoom}, {@code cols} columns to the ledger. */
@@ -149,9 +145,9 @@ public class PanelFrameTest
 
 	/** The header's own texts at every text size: whole, inside the panel and clear of the support pair and of each other. */
 	@Test
-	public void t1cTheHeaderFitsThePanelFrom75To200Percent()
+	public void t1cTheHeaderFitsThePanelFrom150To200Percent()
 	{
-		for (int percent : new int[]{75, 100, 125, 150, 175, 200})
+		for (int percent : new int[]{150, 175, 200})
 		{
 			for (int px : new int[]{213, 225})
 			{
@@ -261,12 +257,12 @@ public class PanelFrameTest
 	// ---- t3 nothing cut
 
 	@Test
-	public void t3NothingIsCutWithAnEllipsisFromOneHundredToTwoHundred()
+	public void t3NothingIsCutWithAnEllipsisFromOneHundredAndFiftyToTwoHundred()
 	{
 		for (int boats : new int[]{2, 3, 4, 5})
 		{
 			final PanelModel m = model(boats);
-			for (int percent : new int[]{100, 125, 150, 175, 200})
+			for (int percent : new int[]{150, 175, 200})
 			{
 				for (int px : new int[]{213, 225})
 				{
@@ -293,7 +289,7 @@ public class PanelFrameTest
 		for (int boats : new int[]{3, 4, 5})
 		{
 			final PanelModel m = model(boats);
-			for (int percent : new int[]{100, 125, 150, 175, 200})
+			for (int percent : new int[]{150, 175, 200})
 			{
 				for (int px : new int[]{213, 225})
 				{
@@ -405,7 +401,7 @@ public class PanelFrameTest
 		assertTrue("something was checked", checked > 1500);
 	}
 
-	// ---- t3d nothing overlaps and everything is inside, 100 to 200 %
+	// ---- t3d nothing overlaps and everything is inside, 150 to 200 %
 
 	/** Every string a pass wrote is inside {@code 0..width} and clear of every other string on its own baseline. */
 	static void assertInsideAndClear(String what, Ink ink)
@@ -436,12 +432,12 @@ public class PanelFrameTest
 	}
 
 	@Test
-	public void t3dNothingOverlapsAndEverythingIsInsideFromOneHundredToTwoHundred()
+	public void t3dNothingOverlapsAndEverythingIsInsideFromOneHundredAndFiftyToTwoHundred()
 	{
 		for (int boats : new int[]{2, 3, 5})
 		{
 			final PanelModel m = model(boats);
-			for (int percent : new int[]{100, 125, 150, 175, 200})
+			for (int percent : new int[]{150, 175, 200})
 			{
 				final float zoom = percent / 100f;
 				for (int px : new int[]{213, 225})
@@ -485,7 +481,7 @@ public class PanelFrameTest
 	public void t6cTheStatsBoxHasThreeColumnsWhereTheyFitAndTwoWhereTheyDoNot()
 	{
 		final PanelModel m = model(3);
-		for (int percent : new int[]{75, 100, 125, 150, 175, 200})
+		for (int percent : new int[]{150, 175, 200})
 		{
 			final float zoom = percent / 100f;
 			for (int px : new int[]{213, 225})

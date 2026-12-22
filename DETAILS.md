@@ -9,8 +9,8 @@ the parts, their levels, materials and effects from the game's tables - so the n
 rebalance shows up without an update.
 
 The panel is one page with one scroll bar: the boats on top, the two drawings, the boat's numbers, and under them a
-list of what to build next, from the boat as you bought it to level 99. Text is 175% by default and goes from 75% to
-200%; from 100% up nothing is cut, and past 175% the panel rearranges itself (the numbers in one column, long names
+list of what to build next, from the boat as you bought it to level 99. Text can be 150%, 175% (the default) or
+200%; nothing is cut at any of them, and past 175% the panel rearranges itself (the numbers in one column, long names
 on two lines) rather than cut anything. Every row of the build list is one square of the panel's grid, and at 175% a
 row's short line is always one line.
 
@@ -72,7 +72,8 @@ in the list you are looking at ("3 upgrades available").
   free spot can take that is not on the boat yet, each tier its own row; the names of those extras are grey ("grey names: optional extras"). The choice is kept
   (the setting "Show every build").
 
-- **Built**, folded into one line ("9 built ›") in Suggested; click it to open the built parts in place, dimmed, each
+- **Built**, folded into one line ("9 built ›") in Suggested at first; the panel remembers whether you leave it open
+  or folded, in Suggested and in All, for every boat and after a restart. Open, it shows the built parts in place, dimmed, each
   with a tick on the road line and the level its tier needs, under "level 15: the boat as bought" (a raft 1, a skiff 15, a sloop 50). Click a
   built part to open it: what it gives the boat, its tiers, what is next ("upgrade available: adamant", "Next:
   adamant at 72" or "top tier" - a click opens that row) and the wiki link.
@@ -119,8 +120,9 @@ you log out. One check is on at a time.
 **In the panel** the row's materials change to NEED and CARRY: what the part needs against what is in your inventory
 as real items. Under each material is where the rest is - `bank 400`, `noted`, or how many you are short. A strip
 shows how many of your 28 inventory slots the build takes (a stackable material takes one), and one line says what to
-do: "At the bank: un-note 5 lead bar, take 180 adamantite nails + 20 swamp tar." A facility also needs a saw and a
-hammer.
+do: "At the bank: un-note 5 lead bar, take 180 adamantite nails + 20 swamp tar." For a facility the check also looks
+for a saw and a hammer, any version, carried or worn, and lists one only while you have none (your filtered bank
+shows them too). The shipyard has free ones.
 
 **At the bank** your bank shows only that part's materials, through RuneLite's own Bank Tags plugin (it has to be
 on; a setting turns the filter off), and each one carries the number still to take out. The bank is filtered once
@@ -151,8 +153,8 @@ In RuneLite's settings for the plugin, and in the panel's own settings menu (the
 - **Hide quest boats** (on): boats lent to you by a quest are not shown.
 - **Right-click: Open in wiki** (on).
 - **Show every build** (off): the build list's All - everything that fits the boat, not only the suggestions.
-- **Text size** (175%): makes all of the panel's text bigger or smaller together, from 75% to 200%. Version 1.3.1
-  sets everyone to 175% once, when it first starts; any size you pick after that is kept.
+- **Text size** (175%): makes all of the panel's text bigger or smaller together: 150%, 175% or 200%. A size saved
+  by an earlier version moves to the nearest of the three.
 - **Show only the materials in the bank** (on): with a row's inventory check lit, your bank shows only that part's
   materials. Needs RuneLite's Bank Tags plugin on.
 - **Sidebar icon** (Boat with 2h coin): the sidebar button can be the boat with the 2h coin or the boat alone; the

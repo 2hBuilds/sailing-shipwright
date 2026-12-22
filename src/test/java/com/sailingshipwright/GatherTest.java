@@ -26,7 +26,7 @@ public class GatherTest
 	private Holdings holdings(int[] invIds, int[] invQty, int[] bankIds, int[] bankQty, int freeSlots)
 	{
 		return new Holdings(Holdings.count(game, bankIds, bankQty), Holdings.count(game, invIds, invQty),
-			Holdings.countNoted(game, invIds, invQty), freeSlots, true, 0L, true);
+			Holdings.countNoted(game, invIds, invQty), Collections.emptyMap(), freeSlots, true, 0L, true);
 	}
 
 	private Holdings scenario()
@@ -39,7 +39,7 @@ public class GatherTest
 
 	private Gather gather(List<Part.Need> needs, int times, Holdings h)
 	{
-		return Gather.of(needs, times, h, game::itemName, game::stackable);
+		return Gather.of(needs, times, h, game::itemName, game::stackable, false);
 	}
 
 	@Test
@@ -149,7 +149,7 @@ public class GatherTest
 		final int[] qty = {5, 2};
 		final Map<Integer, Integer> noted = Holdings.countNoted(game, ids, qty);
 		assertEquals(Integer.valueOf(5), noted.get(FakeGameData.LEAD_BAR));
-		final Holdings h = new Holdings(new HashMap<>(), Holdings.count(game, ids, qty), noted, 26, true, 0L, true);
+		final Holdings h = new Holdings(new HashMap<>(), Holdings.count(game, ids, qty), noted, new HashMap<>(), 26, true, 0L, true);
 		assertEquals("have still counts both, as before", 7, h.have(FakeGameData.LEAD_BAR));
 		final Gather.Row lead = gather(Collections.singletonList(new Part.Need(FakeGameData.LEAD_BAR, 5)), 1, h).row(FakeGameData.LEAD_BAR);
 		assertEquals(2, lead.carried);

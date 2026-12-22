@@ -20,6 +20,8 @@ final class Holdings
 	private final Map<Integer, Integer> inventory;
 	/** Of {@link #inventory}, how many are carried as notes, by the item they stand for. */
 	private final Map<Integer, Integer> inventoryNoted;
+	/** What is worn. It only matters for tools ({@link Tools}): a worn item is never a material. */
+	private final Map<Integer, Integer> worn;
 	/** false until the bank has been opened once on this account. */
 	final boolean bankSeen;
 	/** When the bank was last seen, epoch ms; 0 when never. */
@@ -31,15 +33,17 @@ final class Holdings
 	Holdings(Map<Integer, Integer> bank, Map<Integer, Integer> inventory, boolean bankSeen, long bankSeenAt,
 		boolean countInventory)
 	{
-		this(bank, inventory, Collections.emptyMap(), INVENTORY_SLOTS, bankSeen, bankSeenAt, countInventory);
+		this(bank, inventory, Collections.emptyMap(), Collections.emptyMap(), INVENTORY_SLOTS, bankSeen, bankSeenAt,
+			countInventory);
 	}
 
 	Holdings(Map<Integer, Integer> bank, Map<Integer, Integer> inventory, Map<Integer, Integer> inventoryNoted,
-		int freeSlots, boolean bankSeen, long bankSeenAt, boolean countInventory)
+		Map<Integer, Integer> worn, int freeSlots, boolean bankSeen, long bankSeenAt, boolean countInventory)
 	{
 		this.bank = Collections.unmodifiableMap(new HashMap<>(bank));
 		this.inventory = Collections.unmodifiableMap(new HashMap<>(inventory));
 		this.inventoryNoted = Collections.unmodifiableMap(new HashMap<>(inventoryNoted));
+		this.worn = Collections.unmodifiableMap(new HashMap<>(worn));
 		this.freeSlots = freeSlots;
 		this.bankSeen = bankSeen;
 		this.bankSeenAt = bankSeenAt;
@@ -49,8 +53,8 @@ final class Holdings
 	/** The same holdings, with the "Count inventory" setting applied. */
 	Holdings(Holdings other, boolean countInventory)
 	{
-		this(other.bank, other.inventory, other.inventoryNoted, other.freeSlots, other.bankSeen, other.bankSeenAt,
-			countInventory);
+		this(other.bank, other.inventory, other.inventoryNoted, other.worn, other.freeSlots, other.bankSeen,
+			other.bankSeenAt, countInventory);
 	}
 
 	/** Of a container's items, the ones that are notes, by the item they stand for. */
@@ -77,6 +81,12 @@ final class Holdings
 	int carriedNoted(int itemId)
 	{
 		return inventoryNoted.getOrDefault(itemId, 0);
+	}
+
+	/** How many are worn now. */
+	int worn(int itemId)
+	{
+		return worn.getOrDefault(itemId, 0);
 	}
 
 	/** Adds a container's items into a map by canonical id (ids and quantities side by side; -1 / 0 skipped). */

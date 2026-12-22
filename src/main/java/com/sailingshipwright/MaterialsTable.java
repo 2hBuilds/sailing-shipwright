@@ -1,6 +1,7 @@
 package com.sailingshipwright;
 
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.geom.Arc2D;
@@ -38,13 +39,10 @@ final class MaterialsTable
 		final Font words = Ink.ui(TYPE, false, 0f);
 		final Font small = words;
 		final Font label = Ink.ui(TYPE, false, 0.3f);
-		final Font plain = Ink.mono(TYPE, false);
 		final Font bold = Ink.mono(TYPE, true);
 		final float right = x + w;
 		final float carryRight = right - 1f;
 		final float needRight = carryRight - 31f;
-		final float nameX = x + 10f;
-		final float nameRoom = needRight - 24f - nameX;
 		final Holdings holdings = model.materials.holdings();
 		float y = top;
 		ink.fillLine(Ink.RULE, x, y + 0.5f, right - 1f);
@@ -69,40 +67,17 @@ final class MaterialsTable
 
 		for (Gather.Row row : g.rows)
 		{
-			final float rowTop = y;
 			final boolean noted = !row.ok() && row.unnote() > 0;
-			final String name = row.name.toLowerCase(Locale.ROOT);
-			final Font sized = words;
-			final List<String> lines = ink.wrap(name, sized, Math.round(nameRoom));
-			final float base = y + 7.2f;
-			glyph(ink, row, noted, x, base);
-			float ny = base;
-			for (String line : lines)
-			{
-				ink.textAt(line, sized, row.ok() ? Ink.ROW_TEXT : Ink.SUMMARY, nameX, ny);
-				ny += STEP;
-			}
-			final String need = Materials.amount(row.need);
-			final String carried = Materials.amount(row.carried);
-			ink.textAt(need, plain, Ink.SOFT, needRight - Ink.width(ink.g, plain, need), base);
-			ink.textAt(carried, bold, noted ? Ink.AMBER : Ink.statusColour(row.status()),
-				carryRight - Ink.width(ink.g, bold, carried), base);
-			final float last = ny - STEP;
-			y = last + BELOW;
 			final String where = where(row);
-			if (!where.isEmpty())
-			{
-				ink.textAt(where, small, where.startsWith("-") || where.endsWith("short") ? Ink.RED_DEEP : noted ? Ink.AMBER : Ink.LABEL,
-					nameX, last + WHERE);
-				y = last + WHERE + BELOW;
-			}
-			final List<String> wiki = new ArrayList<>();
-			if (model.wikiOnRightClick)
-			{
-				wiki.add(row.name);
-				wiki.add(part.name);
-			}
-			ink.region(new Rectangle(Math.round(x), Math.round(rowTop), Math.round(w), Math.round(y - rowTop)), (Runnable) null, wiki);
+			y = materialRow(ink, model, part, x, y, w, new Entry(row.name, row.name.toLowerCase(Locale.ROOT), row.status(),
+				noted, Ink.RED_DEEP, row.need, row.carried, noted ? Ink.AMBER : Ink.statusColour(row.status()), where,
+				where.startsWith("-") || where.endsWith("short") ? Ink.RED_DEEP : noted ? Ink.AMBER : Ink.LABEL));
+		}
+		// A facility's saw and hammer, while there is none: amber, never red, for the shipyard has free ones.
+		for (Gather.Tool tool : g.missingTools())
+		{
+			y = materialRow(ink, model, part, x, y, w, new Entry(tool.name(), tool.kind.word, Materials.Status.NONE, false,
+				Ink.AMBER, 1, 0, Ink.AMBER, tool.words(), tool.banked ? Ink.LABEL : Ink.AMBER));
 		}
 
 		// The inventory slots the build takes: filled, still to fill, free.
@@ -143,19 +118,11 @@ final class MaterialsTable
 			}
 		}
 		y += 7f;
-		if (part.table == PartTable.FACILITY)
-		{
-			for (String line : ink.wrap("a facility also needs a saw and a hammer", small, Math.round(w)))
-			{
-				ink.textAt(line, small, Ink.MUTED, x, y + 7.2f);
-				y += STEP;
-			}
-		}
 
 		// The pill and the one line of what to do.
 		final int carried = g.carriedCount();
 		final Materials.Status status = g.ready() ? Materials.Status.ALL : carried > 0 ? Materials.Status.SOME : Materials.Status.NONE;
-		final String count = carried + "/" + g.rows.size();
+		final String count = carried + "/" + (g.rows.size() + g.missingTools().size());
 		final float pw = Ink.width(ink.g, bold, count) + 5f;
 		if (ink.paint)
 		{
@@ -173,6 +140,78 @@ final class MaterialsTable
 		return Math.max(ey, y + 12.4f);
 	}
 
+	/** What one row of the table says: a material, or a tool that is missing. */
+	private static final class Entry
+	{
+		/** The wiki page a right-click offers, and the words in the row. */
+		final String page;
+		final String name;
+		final Materials.Status status;
+		final boolean noted;
+		/** The colour of the cross when none is carried. */
+		final Color cross;
+		final int need;
+		final int carried;
+		final Color carriedColour;
+		/** Where the rest is, on the dim line; "" for no line. */
+		final String where;
+		final Color whereColour;
+
+		Entry(String page, String name, Materials.Status status, boolean noted, Color cross, int need, int carried,
+			Color carriedColour, String where, Color whereColour)
+		{
+			this.page = page;
+			this.name = name;
+			this.status = status;
+			this.noted = noted;
+			this.cross = cross;
+			this.need = need;
+			this.carried = carried;
+			this.carriedColour = carriedColour;
+			this.where = where;
+			this.whereColour = whereColour;
+		}
+	}
+
+	/** Paints one row of the table at (x, top), {@code w} wide; returns the y under it. */
+	private static float materialRow(Ink ink, PanelModel model, Part part, float x, float top, float w, Entry e)
+	{
+		final Font words = Ink.ui(TYPE, false, 0f);
+		final Font plain = Ink.mono(TYPE, false);
+		final Font bold = Ink.mono(TYPE, true);
+		final float carryRight = x + w - 1f;
+		final float needRight = carryRight - 31f;
+		final float nameX = x + 10f;
+		final List<String> lines = ink.wrap(e.name, words, Math.round(needRight - 24f - nameX));
+		final float base = top + 7.2f;
+		glyph(ink, e, x, base);
+		float ny = base;
+		for (String line : lines)
+		{
+			ink.textAt(line, words, e.status == Materials.Status.ALL ? Ink.ROW_TEXT : Ink.SUMMARY, nameX, ny);
+			ny += STEP;
+		}
+		final String need = Materials.amount(e.need);
+		final String carried = Materials.amount(e.carried);
+		ink.textAt(need, plain, Ink.SOFT, needRight - Ink.width(ink.g, plain, need), base);
+		ink.textAt(carried, bold, e.carriedColour, carryRight - Ink.width(ink.g, bold, carried), base);
+		final float last = ny - STEP;
+		float y = last + BELOW;
+		if (!e.where.isEmpty())
+		{
+			ink.textAt(e.where, words, e.whereColour, nameX, last + WHERE);
+			y = last + WHERE + BELOW;
+		}
+		final List<String> wiki = new ArrayList<>();
+		if (model.wikiOnRightClick)
+		{
+			wiki.add(e.page);
+			wiki.add(part.name);
+		}
+		ink.region(new Rectangle(Math.round(x), Math.round(top), Math.round(w), Math.round(y - top)), (Runnable) null, wiki);
+		return y;
+	}
+
 	/** Where the rest of a material is, in words: "noted", "bank 400", "10 short"; "" when it is carried. */
 	private static String where(Gather.Row row)
 	{
@@ -181,18 +220,18 @@ final class MaterialsTable
 	}
 
 	/** The mark at a row's left: a tick, a half circle, a cross, or "N" for a noted stack. */
-	private static void glyph(Ink ink, Gather.Row row, boolean noted, float x, float base)
+	private static void glyph(Ink ink, Entry e, float x, float base)
 	{
 		final Font f = Ink.ui(TYPE, false, 0f);
-		if (noted)
+		if (e.noted)
 		{
 			ink.textAt("N", Ink.mono(TYPE, true), Ink.AMBER, x, base);
 		}
-		else if (row.status() == Materials.Status.ALL)
+		else if (e.status == Materials.Status.ALL)
 		{
 			ink.textAt("✓", f, Ink.GREEN, x, base);
 		}
-		else if (row.status() == Materials.Status.SOME)
+		else if (e.status == Materials.Status.SOME)
 		{
 			if (ink.paint)
 			{
@@ -205,7 +244,7 @@ final class MaterialsTable
 		}
 		else
 		{
-			ink.textAt("✗", f, Ink.RED_DEEP, x, base);
+			ink.textAt("✗", f, e.cross, x, base);
 		}
 	}
 }

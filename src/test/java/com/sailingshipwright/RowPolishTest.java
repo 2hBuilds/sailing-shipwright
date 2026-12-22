@@ -302,7 +302,7 @@ public class RowPolishTest
 	@Test
 	public void p8TheTitlesTwoHIsTheFamilyOrangeAndTheRestWhite()
 	{
-		for (int percent : new int[]{100, 175, 200})
+		for (int percent : new int[]{150, 175, 200})
 		{
 			final SailingShipwrightPanel panel = new SailingShipwrightPanel(() ->
 			{
@@ -357,13 +357,13 @@ public class RowPolishTest
 
 	/**
 	 * The user, 2026-12-14: the drawing's and the stats' boxes had more room on their right than the gold frame ("can
-	 * you make all bounding boxes be the same as the gold one?"). On a real paint at 100, 175 and 200 %, each box's
+	 * you make all bounding boxes be the same as the gold one?"). On a real paint at 150, 175 and 200 %, each box's
 	 * two gaps to the view's edges are the same, and all three boxes share their sides.
 	 */
 	@Test
 	public void p10EveryBoxHasTheGoldFramesEqualGapsAndTheSameSides()
 	{
-		for (final int size : new int[]{100, 175, 200})
+		for (final int size : new int[]{150, 175, 200})
 		{
 			final PanelModel m = model();
 			final SailingShipwrightPanel panel = new SailingShipwrightPanel(() ->
@@ -371,9 +371,9 @@ public class RowPolishTest
 			}, new SailingShipwrightConfig()
 			{
 				@Override
-				public int textSize()
+				public TextSize textSize()
 				{
-					return size;
+					return TextSize.nearest(size);
 				}
 			}, (key, value) ->
 			{
