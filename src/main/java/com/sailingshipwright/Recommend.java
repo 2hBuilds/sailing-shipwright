@@ -417,11 +417,22 @@ final class Recommend
 		final List<Row> built;
 		final List<Row> now;
 		final List<Row> levels;
+		/**
+		 * The tiers that can be built but are not the best one. The list does not show them; one picked on the tier dots
+		 * takes the place of its part's row while it is open.
+		 */
+		final List<Row> skipped;
 		/** true: "show locked upgrades" is off, so no level rows are listed. */
 		final boolean lockedHidden;
 
 		Road(int bought, List<Row> built, List<Row> now, List<Row> levels, boolean lockedHidden)
 		{
+			this(bought, built, now, levels, Collections.emptyList(), lockedHidden);
+		}
+
+		Road(int bought, List<Row> built, List<Row> now, List<Row> levels, List<Row> skipped, boolean lockedHidden)
+		{
+			this.skipped = Collections.unmodifiableList(skipped);
 			this.bought = bought;
 			this.built = Collections.unmodifiableList(built);
 			this.now = Collections.unmodifiableList(now);
@@ -437,11 +448,48 @@ final class Recommend
 			return out;
 		}
 
-		/** The row with this id (one that opens, or a built one), or null. */
+		/** The row with this id (one that opens, a skipped tier's, or a built one), or null. */
 		Row find(String id)
 		{
 			final Row open = findOpenable(id);
-			return open != null ? open : builtRow(id);
+			if (open != null)
+			{
+				return open;
+			}
+			for (Row r : skipped)
+			{
+				if (r.id().equals(id))
+				{
+					return r;
+				}
+			}
+			return builtRow(id);
+		}
+
+		/** What the list shows where {@code row} stands: the skipped tier of the same part that is open, else the row. */
+		Row inPlaceOf(Row row, String openId)
+		{
+			for (Row r : skipped)
+			{
+				if (r.id().equals(openId) && r.tag.equals(row.tag))
+				{
+					return r;
+				}
+			}
+			return row;
+		}
+
+		/** The row a tier dot opens: the tier's row in the list, or a skipped tier's; null when built or behind. */
+		Row pick(String tag, int partRow)
+		{
+			for (Row r : skipped)
+			{
+				if (tag.equals(r.tag) && r.part.row == partRow)
+				{
+					return r;
+				}
+			}
+			return ofTier(tag, partRow);
 		}
 
 		/** The row to build now or at a level with this id, or null. */
@@ -547,8 +595,19 @@ final class Recommend
 			}
 		}
 		final List<Row> built = new ArrayList<>();
+		final List<Row> skipped = new ArrayList<>();
 		for (Upgrade u : upgrades)
 		{
+			if (u.state == Upgrade.State.READY)
+			{
+				for (Part tier : u.tiers.subList(u.tiers.indexOf(u.current) + 1, u.tiers.indexOf(u.target)))
+				{
+					if (tier.buildable(levels))
+					{
+						skipped.add(tierRow(boat, u, tier, true, levels, unlocks));
+					}
+				}
+			}
 			if (u.current == null)
 			{
 				continue;
@@ -584,7 +643,7 @@ final class Recommend
 			}
 			return ca ? Integer.compare(a.part.construction, b.part.construction) : Integer.compare(a.part.sailing, b.part.sailing);
 		});
-		return new Road(boat.levelRequired, built, now, later, !showLocked);
+		return new Road(boat.levelRequired, built, now, later, skipped, !showLocked);
 	}
 
 	/**

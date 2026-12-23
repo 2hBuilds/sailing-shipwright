@@ -861,8 +861,9 @@ final class BuildList
 					items.add(new Item(T_BUILT, r, rowHeight(ink, nameLines(builtNamed(ink, r, w)), 1)));
 				}
 			}
-			for (Recommend.Row r : road.now)
+			for (Recommend.Row best : road.now)
 			{
+				final Recommend.Row r = road.inPlaceOf(best, ink.openId);
 				items.add(new Item(T_NOW, r, stopHeight(ink, r, w)));
 			}
 			items.add(new Item(T_LINE, null, hereHeight(ink, model, w)));

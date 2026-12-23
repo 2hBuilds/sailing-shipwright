@@ -328,6 +328,10 @@ final class FakeGameData implements GameData
 				{
 					m = mats(CAMPHOR_LOGS, 10, ROPE, 6, SWAMP_TAR, 10, LEAD_BAR, 5); // [mats] 03G raft
 				}
+				else if (t == 2 && size == 0)
+				{
+					m = mats(TEAK_PLANK, 10, STEEL_NAILS, 50, SWAMP_TAR, 5); // not the game's: a tier under the best needs some
+				}
 				else if (t == 4)
 				{
 					m = mats(CAMPHOR_HULL_PARTS, 10, ADAMANTITE_NAILS, 300, SWAMP_TAR, 20, LEAD_BAR, 5); // [parts] 3.1

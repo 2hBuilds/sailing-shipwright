@@ -532,7 +532,7 @@ final class ShipwrightView extends JComponent
 		{
 			return;
 		}
-		Recommend.Row r = view.roadFor(listAll).ofTier(tag, row);
+		Recommend.Row r = view.roadFor(listAll).pick(tag, row);
 		if (r == null)
 		{
 			r = view.roadFor(listAll).firstOf(tag);

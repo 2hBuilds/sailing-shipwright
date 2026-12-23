@@ -356,8 +356,9 @@ final class RowDetails
 	/**
 	 * The part's tiers on one line: a small blue dot for each tier behind you, a white dot with "✓ name" for the built
 	 * tier, a green dot with its name for the best tier you can build, a small hollow green dot for a buildable tier
-	 * you would skip, a grey ring with its level in amber for a locked one. A tier that has a row on the road opens it
-	 * when clicked; resting the mouse on any tier shows its card.
+	 * you would skip, a grey ring with its level in amber for a locked one. A click on a tier above the built one opens it:
+	 * its row on the road, or for a tier you would skip, this row on that tier (its dot then has an amber ring and its
+	 * name). Resting the mouse on any tier shows its card.
 	 */
 	private static float tiers(Ink ink, PanelModel model, PanelModel.BoatView view, Recommend.Row r, List<Ladder.Rung> rungs,
 		float ix, float ir, float top)
@@ -406,6 +407,11 @@ final class RowDetails
 							ink.g.setColor(Ink.GREEN);
 							ink.g.setStroke(new BasicStroke(1.2f));
 							ink.g.draw(new Ellipse2D.Float(cx - 2.9f, cy - 2.9f, 5.8f, 5.8f));
+							if (rung.part == r.part)
+							{
+								ink.g.setColor(Ink.AMBER);
+								ink.g.draw(new Ellipse2D.Float(cx - 4.9f, cy - 4.9f, 9.8f, 9.8f));
+							}
 						}
 						break;
 					default:
@@ -419,7 +425,7 @@ final class RowDetails
 				ink.g.setStroke(Ink.THIN);
 			}
 			final String under = rung.kind == Ladder.Kind.BUILT ? "✓ " + rung.part.tier()
-				: i == best ? rung.part.tier() : rung.kind == Ladder.Kind.LOCKED ? rung.under : "";
+				: i == best || rung.kind == Ladder.Kind.READY && rung.part == r.part ? rung.part.tier() : rung.kind == Ladder.Kind.LOCKED ? rung.under : "";
 			if (!under.isEmpty())
 			{
 				final Color colour = rung.kind == Ladder.Kind.BUILT ? Ink.WHITE : rung.kind == Ladder.Kind.READY ? Ink.GREEN
@@ -431,9 +437,10 @@ final class RowDetails
 			}
 			if (rung.kind == Ladder.Kind.READY || rung.kind == Ladder.Kind.LOCKED)
 			{
-				final Recommend.Row target = view.roadFor(ink.listAll).ofTier(u.tag, rung.part.row);
+				final Recommend.Row target = view.roadFor(ink.listAll).pick(u.tag, rung.part.row);
 				final String id = target == null ? null : target.id();
-				final String hint = target == null ? "" : target == r ? "" : "Click to open it in the list.";
+				final String hint = target == null ? "" : target == r ? ""
+					: rung.kind == Ladder.Kind.READY ? "Click to pick this tier." : "Click to open it in the list.";
 				ink.button(new Rectangle(Math.round(cx - step / 2f), Math.round(top), Math.round(step), 20),
 					id == null || target == r ? null : () -> ink.openRow.accept(id), PartCard.wiki(model, rung.part.name),
 					PartCard.tierCard(model, u, rung, hint));
