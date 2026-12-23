@@ -99,7 +99,9 @@ controls: **check inventory** and **wiki**. Effects without a number in the game
 the boat ("✓ mahogany"), a green dot with its name for the best you can build (upgrade available), small hollow
 green dots for tiers you could build but would skip, grey rings with the level for the ones above, and small blue
 dots for tiers behind you. A small key under the dots names the kinds that row shows. Click a tier above the built
-one to jump to its row. Rest the mouse on a tier for its card: its level, what it changes and its materials.
+one to jump to its row. A tier you would skip has no row of its own: clicking it shows that tier in the open row, with
+its own changes, materials and inventory check, until you pick another tier or close the row. Rest the mouse on a tier
+for its card: its level, what it changes and its materials.
 
 **The materials** are one row of cells: the item's picture and have/need, green when you have enough, orange when you
 have some, red when you have none. Rest the mouse on a cell for the item's card - need, have, bank, inventory, short. "Have" is your bank (the last
